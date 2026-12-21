@@ -1,20 +1,12 @@
-import { randomUUID } from 'node:crypto';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test } from '@playwright/test';
 import { makePdf } from '../../api/test/fixtures/files';
+import { signUp } from './sign-up';
 
 const pdf = (name: string, text: string) => ({
   name,
   mimeType: 'application/pdf',
   buffer: makePdf([text]),
 });
-
-async function signUp(page: Page) {
-  await page.goto('/signup');
-  await page.getByLabel('Email').fill(`${randomUUID()}@example.com`);
-  await page.getByLabel('Password', { exact: true }).fill('correct horse battery');
-  await page.getByRole('button', { name: 'Create account' }).click();
-  await expect(page).toHaveURL('/app');
-}
 
 test('upload a document, add a version and delete it', async ({ page }) => {
   await signUp(page);

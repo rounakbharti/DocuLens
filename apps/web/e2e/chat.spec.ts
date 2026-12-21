@@ -1,0 +1,72 @@
+import { expect, test } from '@playwright/test';
+import { makePdf } from '../../api/test/fixtures/files';
+import { signUp } from './sign-up';
+
+test('ask a question, check its source and stop a long answer', async ({ page }) => {
+  await signUp(page);
+  await page.getByLabel(/Choose files/).setInputFiles({
+    name: 'Lease.pdf',
+    mimeType: 'application/pdf',
+    buffer: makePdf([
+      'The monthly rent is 1,250 dollars.',
+      'The security deposit equals two months of rent.',
+    ]),
+  });
+  await expect(page.getByRole('list', { name: 'Your documents' })).toContainText('Ready');
+
+  await page.getByRole('link', { name: 'Chat', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'When is the rent due?' })).toBeVisible();
+  const input = page.getByRole('textbox', { name: 'Your question' });
+  await input.fill('How large is the security deposit?');
+  await input.press('Enter');
+
+  const log = page.getByRole('log');
+  await expect(log).toContainText('The security deposit equals two months of rent.');
+  await expect(page).toHaveURL(/\/app\/chat\/[0-9a-f-]{36}$/);
+  await expect(page.getByRole('navigation', { name: 'Conversations' })).toContainText(
+    'How large is the security deposit?',
+  );
+
+  await log.getByRole('button', { name: 'Source 1: Lease, page 2' }).click();
+  const source = page.getByRole('dialog', { name: 'Lease' });
+  await expect(source.locator('mark')).toHaveText(
+    'The security deposit equals two months of rent.',
+  );
+  await expect(source.getByRole('link', { name: 'Open original at page 2' })).toHaveAttribute(
+    'href',
+    /\/file#page=2$/,
+  );
+  await source.getByRole('button', { name: 'Close' }).click();
+
+  await input.fill('Who won the football match?');
+  await input.press('Enter');
+  await expect(log).toContainText('I couldn’t find this in your documents.');
+
+  // Stopping has to reach the API through the web server, or it would go on writing.
+  await input.fill('Tell me everything about the monthly rent');
+  await input.press('Enter');
+  await expect(log.getByText('The monthly rent is 1,250 dollars.')).toBeVisible();
+  await page.getByRole('button', { name: 'Stop' }).click();
+  await expect(log).toContainText('This answer was stopped before it was done.');
+});
+
+test('rename and delete a conversation', async ({ page }) => {
+  await signUp(page);
+  await page.getByRole('link', { name: 'Chat', exact: true }).click();
+  await page.getByRole('textbox', { name: 'Your question' }).fill('Is anybody there?');
+  await page.getByRole('button', { name: 'Ask' }).click();
+  await expect(page.getByRole('log')).toContainText('There is nothing to search yet.');
+
+  const conversations = page.getByRole('navigation', { name: 'Conversations' });
+  await conversations.getByRole('button', { name: 'Actions for Is anybody there?' }).click();
+  await conversations.getByRole('button', { name: 'Rename' }).click();
+  await page.getByRole('textbox', { name: 'Name' }).fill('First try');
+  await page.getByRole('button', { name: 'Save' }).click();
+  await expect(conversations.getByRole('link', { name: 'First try' })).toBeVisible();
+
+  await conversations.getByRole('button', { name: 'Actions for First try' }).click();
+  await conversations.getByRole('button', { name: 'Delete' }).click();
+  await page.getByRole('button', { name: 'Delete permanently' }).click();
+  await expect(conversations.getByRole('link', { name: 'First try' })).toBeHidden();
+  await expect(page).toHaveURL('/app/chat');
+});
