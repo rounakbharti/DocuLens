@@ -1,0 +1,235 @@
+import { createHash } from 'node:crypto';
+import type { DocumentDetail, DocumentSummary, DocumentVersion } from '@doculens/shared';
+import { count, desc, eq, getTableColumns, max, or, sql, sum } from 'drizzle-orm';
+import type { Limits } from '../config/limits.js';
+import type { Tx } from '../db/client.js';
+import { citations, documents, documentVersions, fileBlobs, users } from '../db/schema.js';
+import type { IngestQueue } from '../ingestion/queue.js';
+import { HttpError } from '../lib/http-error.js';
+import type { InspectedFile } from './inspect-file.js';
+
+// These run inside withUser, so row-level security limits every query to the user's own rows.
+// That is why none of them filters by user, and why another user's id is simply not found.
+
+const notFound = () => new HttpError(404, 'not_found', 'Document not found');
+
+const { id, versionNo, filename, mime, sizeBytes, pageCount, status, progress, error, createdAt } =
+  getTableColumns(documentVersions);
+const versionColumns = {
+  id,
+  versionNo,
+  filename,
+  mime,
+  sizeBytes,
+  pageCount,
+  status,
+  progress,
+  error,
+  createdAt,
+  documentId: documentVersions.documentId,
+};
+
+type DocumentRow = typeof documents.$inferSelect;
+type VersionRow = Omit<DocumentVersion, 'createdAt'> & { createdAt: Date; documentId: string };
+
+function toVersion({ documentId: _, ...version }: VersionRow): DocumentVersion {
+  return { ...version, createdAt: version.createdAt.toISOString() };
+}
+
+/** Expects the document's versions newest first. */
+function toDetail(document: DocumentRow, rows: VersionRow[]): DocumentDetail {
+  const versions = rows.map(toVersion);
+  const [latestVersion] = versions;
+  if (!latestVersion) throw new Error(`Document ${document.id} has no versions`);
+  return {
+    id: document.id,
+    title: document.title,
+    createdAt: document.createdAt.toISOString(),
+    updatedAt: document.updatedAt.toISOString(),
+    activeVersion: versions.find((version) => version.id === document.activeVersionId) ?? null,
+    latestVersion,
+    versions,
+  };
+}
+
+export async function listDocuments(tx: Tx): Promise<DocumentSummary[]> {
+  // One statement, so a change between two queries can't leave a document without versions.
+  const rows = await tx
+    .select({ document: documents, version: versionColumns })
+    .from(documents)
+    .innerJoin(documentVersions, eq(documentVersions.documentId, documents.id))
+    .orderBy(desc(documents.updatedAt), documents.id, desc(documentVersions.versionNo));
+
+  const grouped = new Map<string, { document: DocumentRow; versions: VersionRow[] }>();
+  for (const { document, version } of rows) {
+    const group = grouped.get(document.id) ?? { document, versions: [] };
+    group.versions.push(version);
+    grouped.set(document.id, group);
+  }
+  return [...grouped.values()].map(({ document, versions }) => {
+    const { versions: _, ...summary } = toDetail(document, versions);
+    return summary;
+  });
+}
+
+export async function getDocument(tx: Tx, documentId: string): Promise<DocumentDetail> {
+  const rows = await tx
+    .select({ document: documents, version: versionColumns })
+    .from(documents)
+    .innerJoin(documentVersions, eq(documentVersions.documentId, documents.id))
+    .where(eq(documents.id, documentId))
+    .orderBy(desc(documentVersions.versionNo));
+  const [first] = rows;
+  if (!first) throw notFound();
+  return toDetail(
+    first.document,
+    rows.map((row) => row.version),
+  );
+}
+
+export async function getFile(tx: Tx, documentId: string, versionId: string) {
+  const [file] = await tx
+    .select({
+      documentId: documentVersions.documentId,
+      filename: documentVersions.filename,
+      mime: documentVersions.mime,
+      data: fileBlobs.data,
+    })
+    .from(documentVersions)
+    .innerJoin(fileBlobs, eq(fileBlobs.versionId, documentVersions.id))
+    .where(eq(documentVersions.id, versionId));
+  if (file?.documentId !== documentId) throw notFound();
+  return file;
+}
+
+export async function deleteDocument(tx: Tx, documentId: string): Promise<void> {
+  // Past answers keep their citations, but not the text they quoted.
+  await tx.update(citations).set({ citedText: null }).where(eq(citations.documentId, documentId));
+  const { rowCount } = await tx.delete(documents).where(eq(documents.id, documentId));
+  if (!rowCount) throw notFound();
+}
+
+export interface Upload {
+  userId: string;
+  filename: string;
+  data: Buffer;
+  file: InspectedFile;
+  /** Adds a version to this document instead of creating one. */
+  documentId?: string | undefined;
+  /** Creates a document even if one with the same name exists. */
+  asNew: boolean;
+}
+
+/** Stores an upload and queues it for processing. */
+export async function saveUpload(
+  tx: Tx,
+  queue: IngestQueue,
+  limits: Limits,
+  upload: Upload,
+): Promise<DocumentDetail> {
+  const { userId, data } = upload;
+  const sha256 = createHash('sha256').update(data).digest('hex');
+  const title = upload.filename.replace(/\.[^.]+$/, '');
+
+  // Uploads by one user take turns, so the checks below still hold when the rows are written.
+  await tx.select({ id: users.id }).from(users).for('no key update');
+
+  const [duplicate] = await tx
+    .select({ documentId: documents.id, title: documents.title })
+    .from(documentVersions)
+    .innerJoin(documents, eq(documents.id, documentVersions.documentId))
+    .where(eq(documentVersions.sha256, sha256))
+    .limit(1);
+  if (duplicate) {
+    throw new HttpError(
+      409,
+      'duplicate',
+      `You already uploaded this file. It’s in “${duplicate.title}”.`,
+      { documentId: duplicate.documentId },
+    );
+  }
+
+  if (!upload.documentId && !upload.asNew) {
+    const [similar] = await tx
+      .select({ documentId: documents.id, title: documents.title })
+      .from(documents)
+      .innerJoin(documentVersions, eq(documentVersions.documentId, documents.id))
+      .where(
+        or(
+          eq(sql`lower(${documents.title})`, title.toLowerCase()),
+          eq(sql`lower(${documentVersions.filename})`, upload.filename.toLowerCase()),
+        ),
+      )
+      .orderBy(desc(documents.updatedAt))
+      .limit(1);
+    if (similar) {
+      throw new HttpError(
+        409,
+        'possible_new_version',
+        `You already have a document called “${similar.title}”.`,
+        { documentId: similar.documentId },
+      );
+    }
+  }
+
+  const [usage] = await tx
+    .select({ bytes: sum(documentVersions.sizeBytes).mapWith(Number) })
+    .from(documentVersions);
+  if ((usage?.bytes ?? 0) + data.length > limits.storageBytesPerUser) {
+    throw new HttpError(
+      413,
+      'storage_full',
+      'There isn’t enough space left for this file. Delete a document to make room.',
+    );
+  }
+
+  const documentId = upload.documentId ?? (await createDocument(tx, limits, userId, title));
+  if (upload.documentId) {
+    const { rowCount } = await tx
+      .update(documents)
+      .set({ updatedAt: new Date() })
+      .where(eq(documents.id, documentId));
+    if (!rowCount) throw notFound();
+  }
+
+  const [latest] = await tx
+    .select({ versionNo: max(documentVersions.versionNo) })
+    .from(documentVersions)
+    .where(eq(documentVersions.documentId, documentId));
+  const [version] = await tx
+    .insert(documentVersions)
+    .values({
+      documentId,
+      userId,
+      versionNo: (latest?.versionNo ?? 0) + 1,
+      filename: upload.filename,
+      mime: upload.file.mime,
+      sizeBytes: data.length,
+      sha256,
+      pageCount: upload.file.pageCount,
+    })
+    .returning({ id: documentVersions.id });
+  if (!version) throw new Error('The new version was not returned');
+
+  await tx.insert(fileBlobs).values({ versionId: version.id, userId, data });
+  await queue.enqueue(tx, { versionId: version.id, userId });
+
+  return getDocument(tx, documentId);
+}
+
+async function createDocument(tx: Tx, limits: Limits, userId: string, title: string) {
+  const [existing] = await tx.select({ count: count() }).from(documents);
+  if ((existing?.count ?? 0) >= limits.documentsPerUser) {
+    throw new HttpError(
+      429,
+      'too_many_documents',
+      `You can keep up to ${limits.documentsPerUser} documents. Delete one to add another.`,
+    );
+  }
+  const [document] = await tx
+    .insert(documents)
+    .values({ userId, title })
+    .returning({ id: documents.id });
+  if (!document) throw new Error('The new document was not returned');
+  return document.id;
+}

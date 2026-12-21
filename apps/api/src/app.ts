@@ -3,21 +3,26 @@ import express, { type Express } from 'express';
 import helmet from 'helmet';
 import { createSessionCookie } from './auth/session-cookie.js';
 import type { Env } from './config/env.js';
+import { defaultLimits, type Limits } from './config/limits.js';
 import type { Database } from './db/client.js';
+import type { IngestQueue } from './ingestion/queue.js';
 import { requestLogger, type Logger } from './lib/logger.js';
 import { errorHandler, notFoundHandler } from './middleware/error-handler.js';
 import { sameOrigin } from './middleware/same-origin.js';
 import { authRouter } from './routes/auth.js';
+import { documentsRouter } from './routes/documents.js';
 import { healthRouter } from './routes/health.js';
 
 interface AppDeps {
   env: Pick<Env, 'WEB_ORIGIN' | 'TRUST_PROXY_HOPS'>;
   logger: Logger;
   db: Database;
-  authAttemptsPerMinute?: number;
+  queue: IngestQueue;
+  limits?: Partial<Limits>;
 }
 
-export function createApp({ env, logger, db, authAttemptsPerMinute = 10 }: AppDeps): Express {
+export function createApp({ env, logger, db, queue, limits: overrides }: AppDeps): Express {
+  const limits = { ...defaultLimits, ...overrides };
   const app = express();
   app.set('trust proxy', env.TRUST_PROXY_HOPS);
 
@@ -30,7 +35,8 @@ export function createApp({ env, logger, db, authAttemptsPerMinute = 10 }: AppDe
   app.use(express.json({ limit: '100kb' }));
 
   app.use(healthRouter);
-  app.use('/auth', authRouter({ db, cookie, attemptsPerMinute: authAttemptsPerMinute }));
+  app.use('/auth', authRouter({ db, cookie, attemptsPerMinute: limits.authAttemptsPerMinute }));
+  app.use('/documents', documentsRouter({ db, cookie, queue, limits }));
 
   app.use(notFoundHandler);
   app.use(errorHandler(logger));

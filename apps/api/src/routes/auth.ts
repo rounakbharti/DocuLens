@@ -1,8 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import { LoginRequest, SignupRequest, type User } from '@doculens/shared';
 import { DrizzleQueryError } from 'drizzle-orm';
-import { Router, type Request, type RequestHandler } from 'express';
-import { ipKeyGenerator, rateLimit } from 'express-rate-limit';
+import { Router, type RequestHandler } from 'express';
+import { ipKeyGenerator } from 'express-rate-limit';
 import pg from 'pg';
 import { hashPassword, verifyPassword } from '../auth/passwords.js';
 import type { SessionCookie } from '../auth/session-cookie.js';
@@ -11,6 +11,7 @@ import type { Database } from '../db/client.js';
 import { users } from '../db/schema.js';
 import { HttpError } from '../lib/http-error.js';
 import { parseBody } from '../lib/validate.js';
+import { rateLimitBy } from '../middleware/rate-limit.js';
 import { currentUserId, requireAuth } from '../middleware/require-auth.js';
 
 interface AuthDeps {
@@ -30,19 +31,8 @@ const isDuplicateEmail = (err: unknown) =>
 export function authRouter({ db, cookie, attemptsPerMinute }: AuthDeps): Router {
   const router = Router();
 
-  const limitBy = (keyGenerator: (req: Request) => string) =>
-    rateLimit({
-      windowMs: 60_000,
-      limit: attemptsPerMinute,
-      standardHeaders: 'draft-8',
-      legacyHeaders: false,
-      keyGenerator,
-      handler: () => {
-        throw new HttpError(429, 'rate_limited', 'Too many attempts. Try again in a minute.');
-      },
-    });
-  const limitAddress = limitBy((req) => ipKeyGenerator(req.ip ?? ''));
-  const limitEmail = limitBy((req) => (req.body as LoginRequest).email);
+  const limitAddress = rateLimitBy(attemptsPerMinute, (req) => ipKeyGenerator(req.ip ?? ''));
+  const limitEmail = rateLimitBy(attemptsPerMinute, (req) => (req.body as LoginRequest).email);
 
   const validate =
     (schema: typeof SignupRequest | typeof LoginRequest): RequestHandler =>
