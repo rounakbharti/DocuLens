@@ -1,9 +1,9 @@
 import { defineConfig, devices } from '@playwright/test';
 
-const webUrl = 'http://localhost:3000';
-
-// Runs the production build against an API with its own throwaway database. Uses the same ports
-// as `pnpm dev`, because the web build has the API's address built in.
+// Runs the production build against an API with its own throwaway database. These are the ports
+// `pnpm dev` uses too. Set both variables to run the tests next to it.
+const webUrl = process.env.WEB_ORIGIN ?? 'http://localhost:3000';
+const apiUrl = process.env.API_URL ?? 'http://localhost:4000';
 export default defineConfig({
   testDir: './e2e',
   forbidOnly: !!process.env.CI,
@@ -14,10 +14,16 @@ export default defineConfig({
   webServer: [
     {
       command: 'pnpm --filter @doculens/api start:e2e',
-      url: 'http://localhost:4000/health',
+      url: `${apiUrl}/health`,
+      env: { WEB_ORIGIN: webUrl, API_URL: apiUrl },
       timeout: 180_000,
       stdout: 'pipe',
     },
-    { command: 'pnpm start', url: webUrl, timeout: 60_000 },
+    {
+      command: `pnpm start --port ${new URL(webUrl).port}`,
+      url: webUrl,
+      env: { API_URL: apiUrl },
+      timeout: 60_000,
+    },
   ],
 });

@@ -27,6 +27,7 @@
     "e2e": {
       "dependsOn": ["build"],
       "cache": false,
+      "env": ["API_URL", "WEB_ORIGIN"],
       "passThroughEnv": ["CI", "DOCKER_*", "TESTCONTAINERS_*", "PLAYWRIGHT_*"]
     }
   }
