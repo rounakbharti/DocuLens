@@ -12,6 +12,7 @@ import {
   bodySize,
   hasIrregularTable,
   isSparse,
+  placeInColumns,
   layOutPage,
   stripRepeatedEdges,
   toMarkdown,
@@ -28,6 +29,8 @@ export interface PdfPage {
   text: string;
   /** A scan or a complicated table, so looking at the page works better than its text. */
   complex: boolean;
+  /** For a complicated table, its rows with every value in the column it has on the page. */
+  rows?: string[][];
 }
 
 const DRAWING = new Set<number>([
@@ -82,11 +85,15 @@ export async function extractPdf(data: Buffer, signal?: AbortSignal): Promise<Pd
 
     const pages = stripRepeatedEdges(layouts);
     const body = bodySize(pages);
-    return pages.map((page, i) => ({
-      page: i + 1,
-      text: cleanText(toMarkdown(page, body)),
-      complex: scans.has(i + 1) || hasIrregularTable(page),
-    }));
+    return pages.map((page, i) => {
+      const isTable = hasIrregularTable(page);
+      return {
+        page: i + 1,
+        text: cleanText(toMarkdown(page, body)),
+        complex: scans.has(i + 1) || isTable,
+        ...(isTable && { rows: placeInColumns(page) }),
+      };
+    });
   } finally {
     await loading.destroy();
   }

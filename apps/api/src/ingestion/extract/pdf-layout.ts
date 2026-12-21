@@ -14,7 +14,7 @@ export interface TextItem {
 
 export interface Line {
   /** Parts separated by wide gaps, which is how table cells look. */
-  cells: { text: string; x: number }[];
+  cells: { text: string; x: number; right: number }[];
   x: number;
   right: number;
   y: number;
@@ -39,8 +39,11 @@ function toLine(items: TextItem[]): Line {
   for (const { text, x, width, size } of sorted) {
     const gap = x - end;
     const cell = cells.at(-1);
-    if (!cell || gap > size * 1.5) cells.push({ text, x });
-    else cell.text += gap > size * 0.15 && !/\s$/.test(cell.text) ? ` ${text}` : text;
+    if (!cell || gap > size * 1.5) cells.push({ text, x, right: x + width });
+    else {
+      cell.text += gap > size * 0.15 && !/\s$/.test(cell.text) ? ` ${text}` : text;
+      cell.right = Math.max(cell.right, x + width);
+    }
     end = Math.max(end, x + width);
   }
   return {
@@ -212,6 +215,35 @@ export function hasIrregularTable({ lines }: PageLayout): boolean {
     i = end - 1;
   }
   return false;
+}
+
+/**
+ * The rows of a page's tables with an empty string for every empty cell. The rows without empty
+ * cells show where the columns are. Returns nothing if the columns can't be told apart.
+ */
+export function placeInColumns({ lines }: PageLayout): string[][] {
+  const rows = lines.filter((line) => line.cells.length >= TABLE_CELLS);
+  const count = Math.max(0, ...rows.map((row) => row.cells.length));
+  const full = rows.filter((row) => row.cells.length === count);
+  if (full.length < TABLE_ROWS) return [];
+  const columns = Array.from({ length: count }, (_, i) => ({
+    left: Math.min(...full.map((row) => row.cells[i]?.x ?? 0)),
+    right: Math.max(...full.map((row) => row.cells[i]?.right ?? 0)),
+  }));
+  if (columns.some((column, i) => column.left <= (columns[i - 1]?.right ?? -Infinity))) return [];
+
+  return rows.flatMap((row) => {
+    const placed = Array<string>(count).fill('');
+    for (const cell of row.cells) {
+      const matches = columns.flatMap((column, i) =>
+        cell.x <= column.right && cell.right >= column.left ? i : [],
+      );
+      const [index] = matches;
+      if (index === undefined || matches.length > 1 || placed[index] !== '') return [];
+      placed[index] = cell.text;
+    }
+    return [placed];
+  });
 }
 
 /** Whether a sentence ends well before the edge that the lines around it reach. */

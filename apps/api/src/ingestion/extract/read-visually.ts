@@ -4,6 +4,7 @@ import { isTemporary } from '../../ai/retry.js';
 import type { Logger } from '../../lib/logger.js';
 import { cleanText } from './clean-text.js';
 import type { ExtractedPage } from './index.js';
+import { repairTranscription } from './repair-transcription.js';
 
 export const PAGES_PER_REQUEST = 5;
 /** Leaves room for questions, which use the same model and matter more. */
@@ -134,7 +135,7 @@ export async function readVisually(
     const text = transcriptions.get(page.page) ?? '';
     if (text !== '' && isFaithful(text, page.text)) {
       if (page.text === '') seen.push(page.page);
-      return { ...page, text };
+      return { ...page, text: repairTranscription(text, page.rows, page.text) };
     }
     (page.text === '' ? unreadable : doubtful).push(page.page);
     return page;

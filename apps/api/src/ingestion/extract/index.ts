@@ -11,6 +11,8 @@ export interface ExtractedPage {
   text: string;
   /** A page of a PDF that should be looked at, because its text alone says too little. */
   complex: boolean;
+  /** The rows of its tables with every value in the column it has on the page. */
+  rows?: string[][];
 }
 
 /** Reads the text that is stored in a file. The pages of a scanned PDF come back empty. */
