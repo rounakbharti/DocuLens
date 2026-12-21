@@ -2,6 +2,7 @@ import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { LogoutButton } from '@/components/logout-button';
 import { MainNav } from '@/components/main-nav';
+import { SettingsLink } from '@/components/settings/settings-link';
 import { getCurrentUser } from '@/lib/server-api';
 
 export default async function AppLayout({ children }: { children: ReactNode }) {
@@ -19,7 +20,11 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
             {user.email}
           </span>
           <div className="ml-auto flex items-center gap-3 md:ml-0">
-            <LogoutButton />
+            <SettingsLink />
+            {/* On a phone there is only room for it on the settings page. */}
+            <div className="hidden items-center gap-3 sm:flex">
+              <LogoutButton />
+            </div>
           </div>
         </div>
       </header>
