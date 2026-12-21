@@ -1,7 +1,6 @@
 import cors from 'cors';
 import express, { type Express } from 'express';
 import helmet from 'helmet';
-import type { Embedder, Llm, Reranker } from './ai/types.js';
 import { createSessionCookie } from './auth/session-cookie.js';
 import type { Env } from './config/env.js';
 import { defaultLimits, type Limits } from './config/limits.js';
@@ -10,13 +9,14 @@ import type { IngestQueue } from './ingestion/queue.js';
 import { requestLogger, type Logger } from './lib/logger.js';
 import { errorHandler, notFoundHandler } from './middleware/error-handler.js';
 import { sameOrigin } from './middleware/same-origin.js';
+import type { AnswerDeps } from './rag/answer.js';
 import { authRouter } from './routes/auth.js';
 import { conversationsRouter } from './routes/conversations.js';
 import { documentsRouter } from './routes/documents.js';
 import { healthRouter } from './routes/health.js';
 
 interface AppDeps {
-  ai: { embedder: Embedder; reranker: Reranker; llm: Llm };
+  ai: Pick<AnswerDeps, 'embedder' | 'reranker' | 'llm' | 'gateThreshold'>;
   env: Pick<Env, 'WEB_ORIGIN' | 'TRUST_PROXY_HOPS'>;
   logger: Logger;
   db: Database;

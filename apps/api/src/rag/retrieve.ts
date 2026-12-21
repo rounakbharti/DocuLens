@@ -24,6 +24,15 @@ export interface Source {
   pageOffsets: PageOffsets | null;
 }
 
+export interface Retrieved {
+  sources: Source[];
+  /**
+   * How well the best passage fits the question, from 0 to 1. Missing when the reranker was busy
+   * or had no room for every candidate, because the best passage could then be another one.
+   */
+  relevance?: number;
+}
+
 export interface RetrieveDeps {
   db: Database;
   embedder: Embedder;
@@ -106,7 +115,7 @@ export async function retrieve(
   { db, embedder, reranker, logger }: RetrieveDeps,
   search: Search,
   signal: AbortSignal,
-): Promise<Source[]> {
+): Promise<Retrieved> {
   let embedding: number[] | undefined;
   try {
     embedding = await embedder.embedQuery(search.query, { signal });
@@ -120,13 +129,15 @@ export async function retrieve(
   );
 
   let ranked = candidates;
-  if (candidates.length > SOURCES) {
+  let relevance: number | undefined;
+  if (candidates.length > 0) {
     try {
       const passages = candidates
         .slice(0, RERANKED)
         .map(({ contextHeader, text }) => `${contextHeader}\n\n${text}`);
       const order = await reranker.rerank(search.query, passages, passages.length, { signal });
       const best = order.flatMap(({ index }): Source[] | Source => candidates[index] ?? []);
+      if (order.length === passages.length) relevance = order[0]?.score;
       // The reranker may not have had room for all of them.
       ranked = [...new Set([...best, ...candidates])];
     } catch (err) {
@@ -134,5 +145,8 @@ export async function retrieve(
       logger.warn({ err }, 'answering without reranking');
     }
   }
-  return pickSources(ranked, { limit: SOURCES, perDocument: SOURCES_PER_DOCUMENT });
+  return {
+    sources: pickSources(ranked, { limit: SOURCES, perDocument: SOURCES_PER_DOCUMENT }),
+    ...(relevance !== undefined && { relevance }),
+  };
 }

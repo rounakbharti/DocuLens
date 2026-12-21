@@ -10,6 +10,7 @@ describe('parseEnv', () => {
       ...required,
       PORT: 4000,
       LOG_LEVEL: 'info',
+      GATE_THRESHOLD: 0.35,
       TRUST_PROXY_HOPS: 1,
       WEB_ORIGIN: 'http://localhost:3000',
       GEMINI_MODEL: 'gemini-3.7-flash',

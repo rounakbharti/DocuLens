@@ -31,6 +31,7 @@ export const Message = z.object({
   /** Null for questions. */
   status: z.enum(['answered', 'abstained', 'error', 'interrupted']).nullable(),
   createdAt: z.iso.datetime(),
+  /** For an abstained message, the passages that came closest. They are not an answer. */
   citations: z.array(Citation),
 });
 

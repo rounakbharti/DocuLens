@@ -43,7 +43,7 @@ const server = createApp({
   logger,
   db,
   queue,
-  ai: { embedder: voyage, reranker: voyage, llm },
+  ai: { embedder: voyage, reranker: voyage, llm, gateThreshold: env.GATE_THRESHOLD },
 }).listen(env.PORT, (error) => {
   if (error) {
     logger.fatal({ err: error }, 'could not start the api');

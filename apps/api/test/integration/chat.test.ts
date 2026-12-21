@@ -224,12 +224,99 @@ describe('asking a question', () => {
       sentences: [cite('Pets are allowed.', 'tenants may keep up to two pets')],
     }));
     const first = await ask('Is the rent affected by pets?', { target: fabricated.target });
-    expect(first.message).toMatchObject({ status: 'abstained', content: NOT_FOUND, citations: [] });
+    expect(first.message).toMatchObject({ status: 'abstained', content: NOT_FOUND });
+    // What came closest is offered, but not as an answer.
+    expect(first.message?.citations).toMatchObject([{ quote: RENT, page: 1, passage: RENT }]);
 
     const second = await ask('Is the rent affected by pets?', {
       target: answering(() => ({ answerable: false, sentences: [] })).target,
     });
     expect(second.message).toMatchObject({ status: 'abstained', content: NOT_FOUND });
+  });
+
+  it('leaves out sentences with a real quote but another number', async () => {
+    await addVersion(user, 'Lease', [RENT]);
+    const quote = 'monthly rent is 1,250 dollars';
+    const { target } = answering(() => ({
+      answerable: true,
+      sentences: [cite('The rent is 1,500 dollars.', quote), cite('The rent is $1250.', quote)],
+    }));
+    const { message } = await ask('What is the monthly rent?', { target });
+    expect(message?.content).toBe('The rent is $1250. [1]');
+
+    const wrong = answering(() => ({
+      answerable: true,
+      sentences: [cite('The rent is 1,500 dollars.', quote)],
+    }));
+    const second = await ask('What is the monthly rent?', { target: wrong.target });
+    expect(second.message).toMatchObject({ status: 'abstained', content: NOT_FOUND });
+  });
+
+  it('does not ask the model when no passage is relevant enough', async () => {
+    await addVersion(user, 'Lease', [RENT, DEPOSIT, 'Pets.', 'Keys.']);
+    const { target, prompts } = answering(() => null);
+    const { message, events } = await ask('Who won the football match?', { target });
+    expect(prompts).toEqual([]);
+    expect(message).toMatchObject({ status: 'abstained', content: NOT_FOUND });
+    expect(message?.citations).toHaveLength(3);
+    expect(events.map(({ type }) => type)).toEqual(['status', 'citations', 'delta', 'done']);
+  });
+
+  it('may say what is missing, but only next to something proven and in a fixed form', async () => {
+    await addVersion(user, 'Lease', [RENT]);
+    const gap = 'The documents don’t say who pays for parking.';
+    const uncited = (text: string) => ({ text, citations: [] });
+    const sentences = [
+      uncited(gap),
+      cite('The rent is 1,250 dollars.', 'monthly rent is 1,250 dollars'),
+      uncited('The documents don’t say it, but parking is free.'),
+      uncited('The documents don’t say that parking costs 50 dollars.'),
+      uncited('Parking is free.'),
+    ];
+    const partial = answering(() => ({ answerable: true, sentences }));
+    const { message } = await ask('What are the monthly rent and parking?', {
+      target: partial.target,
+    });
+    expect(message?.content).toBe(`The rent is 1,250 dollars. [1] ${gap}`);
+
+    const alone = answering(() => ({ answerable: true, sentences: [uncited(gap)] }));
+    const second = await ask('Who pays the monthly parking?', { target: alone.target });
+    expect(second.message).toMatchObject({ status: 'abstained', content: NOT_FOUND });
+  });
+
+  it('shows both sides when documents disagree', async () => {
+    await addVersion(user, 'Lease', [RENT]);
+    await addVersion(user, 'Addendum', ['The monthly rent is 1,300 dollars.']);
+    const { target, prompts } = answering((prompt) => ({
+      answerable: true,
+      sentences: sourcesIn(prompt).map(({ id, text }) => cite(text, text, id)),
+    }));
+    const { message } = await ask('What is the monthly rent?', { target });
+    expect(prompts[0]?.system).toContain("don't choose between them");
+    expect(message?.content).toContain('1,250');
+    expect(message?.content).toContain('1,300');
+    expect(message?.citations.map(({ documentTitle }) => documentTitle).sort()).toEqual([
+      'Addendum',
+      'Lease',
+    ]);
+  });
+
+  it('searches for a follow-up in full, but asks the model the original question', async () => {
+    await addVersion(user, 'Lease', [RENT, DEPOSIT]);
+    const prompts: Prompt[] = [];
+    const llm = fakeLlm({
+      json: { question: 'How large is the security deposit?' },
+      answer: (prompt) => {
+        prompts.push(prompt);
+        const [first] = sourcesIn(prompt);
+        return { answerable: true, sentences: [cite(first?.text ?? '', first?.text ?? '')] };
+      },
+    });
+    const target = buildApp(llm);
+    const { id: conversation } = await ask('What is the monthly rent?', { target });
+    const { message } = await ask('And that other one?', { target, conversation });
+    expect(message?.content).toBe(`${DEPOSIT} [1]`);
+    expect(prompts.at(-1)?.user).toContain('<question>\nAnd that other one?\n</question>');
   });
 
   it('explains that there is nothing to search, without asking the model', async () => {

@@ -19,6 +19,8 @@ const envSchema = z.object({
   // The defaults are Voyage's limits for accounts without a payment method.
   VOYAGE_REQUESTS_PER_MINUTE: rateLimit.default(3),
   VOYAGE_TOKENS_PER_MINUTE: rateLimit.default(10_000),
+  // How relevant the best passage has to be, from 0 to 1, before the model is asked.
+  GATE_THRESHOLD: z.coerce.number().min(0).max(1).default(0.35),
   LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).default('info'),
   // Proxies in front of the API, used to find the client's address for rate limiting.
   // The web app is one, since it forwards /api requests.

@@ -96,4 +96,10 @@ export const fakeLlm = ({
   extractPdfPages: unexpected,
 });
 
-export const fakeAi = { embedder: fakeEmbedder, reranker: fakeReranker, llm: fakeLlm() };
+/** The gate lets questions through that share at least one longer word with a passage. */
+export const fakeAi = {
+  embedder: fakeEmbedder,
+  reranker: fakeReranker,
+  llm: fakeLlm(),
+  gateThreshold: 0.5,
+};
