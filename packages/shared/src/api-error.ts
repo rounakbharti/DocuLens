@@ -7,6 +7,8 @@ export const ApiError = z.object({
     message: z.string(),
     /** One message per invalid field, when the request failed validation. */
     fields: z.record(z.string(), z.string()).optional(),
+    /** The existing document an upload clashes with. */
+    documentId: z.uuid().optional(),
   }),
 });
 
