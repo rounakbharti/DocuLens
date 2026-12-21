@@ -12,10 +12,21 @@ interface AnswerProps {
 
 const CITATION_LINK = '#citation-';
 
-const pageLabel = ({ page }: Citation) => (page === null ? '' : `, page ${page}`);
+/** The document or the version that was quoted is gone. */
+const isDeleted = ({ quote }: Citation) => quote === null;
+
+const isNewerVersion = ({ versionNo }: Citation) => versionNo !== null && versionNo > 1;
+
+function sourceName(citation: Citation) {
+  if (isDeleted(citation)) return 'deleted';
+  const version = isNewerVersion(citation) ? ` v${citation.versionNo}` : '';
+  const page = citation.page === null ? '' : `, page ${citation.page}`;
+  return `${citation.documentTitle}${version}${page}`;
+}
 
 /** For when there is no answer. */
 function NoAnswer({ content, citations, onOpenCitation }: AnswerProps) {
+  const passages = citations.filter((citation) => !isDeleted(citation));
   return (
     <div className="rounded-lg border border-amber-300 bg-amber-50 px-4 py-3">
       <p className="font-medium text-amber-950">{content}</p>
@@ -23,27 +34,22 @@ function NoAnswer({ content, citations, onOpenCitation }: AnswerProps) {
         DocuLens only answers from your documents. Try other words, or check which documents are
         selected.
       </p>
-      {citations.length > 0 && (
+      {passages.length > 0 && (
         <details className="mt-3 border-t border-amber-200 pt-3 text-sm text-amber-950">
           <summary className="cursor-pointer rounded font-medium focus-visible:outline-2 focus-visible:outline-amber-900">
             Closest passages I found
           </summary>
           <p className="mt-2 text-amber-900">These don’t answer your question.</p>
           <ul className="mt-2 space-y-2">
-            {citations.map((citation) => (
+            {passages.map((citation) => (
               <li key={citation.position}>
                 <button
                   type="button"
                   onClick={() => onOpenCitation(citation, true)}
                   className="w-full rounded-md border border-amber-200 bg-white px-3 py-2 text-left hover:border-amber-400 focus-visible:outline-2 focus-visible:outline-amber-900"
                 >
-                  <span className="font-medium">
-                    {citation.documentTitle}
-                    {pageLabel(citation)}
-                  </span>
-                  <span className="mt-0.5 line-clamp-2 text-stone-600">
-                    {citation.quote ?? 'This document was deleted.'}
-                  </span>
+                  <span className="font-medium">{sourceName(citation)}</span>
+                  <span className="mt-0.5 line-clamp-2 text-stone-600">{citation.quote}</span>
                 </button>
               </li>
             ))}
@@ -102,16 +108,17 @@ export function Answer(props: AnswerProps) {
           </a>
         );
       }
-      const page = pageLabel(citation);
+      const deleted = isDeleted(citation);
       return (
         <button
           type="button"
           onClick={() => onOpenCitation(citation)}
-          aria-label={`Source ${citation.position}: ${citation.documentTitle}${page}`}
-          title={`${citation.documentTitle}${page}`}
-          className="mx-0.5 inline-flex h-5 min-w-5 items-center justify-center rounded bg-stone-200 px-1 align-text-top text-xs font-medium text-stone-800 tabular-nums hover:bg-stone-900 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-stone-900"
+          aria-label={`Source ${citation.position}: ${sourceName(citation)}`}
+          title={deleted ? undefined : sourceName(citation)}
+          className={`mx-0.5 inline-flex h-5 min-w-5 items-center justify-center gap-1 rounded px-1 align-text-top text-xs font-medium whitespace-nowrap tabular-nums hover:bg-stone-900 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-stone-900 ${deleted ? 'border border-dashed border-stone-400 text-stone-600' : 'bg-stone-200 text-stone-800'}`}
         >
-          {citation.position}
+          {deleted ? 'Source deleted' : citation.position}
+          {isNewerVersion(citation) && <span className="font-normal">v{citation.versionNo}</span>}
         </button>
       );
     },
@@ -125,7 +132,9 @@ export function Answer(props: AnswerProps) {
           {linked}
         </Markdown>
       </div>
-      {status === 'answered' && citations.length > 0 && <VerifiedLabel />}
+      {status === 'answered' && citations.some((citation) => !isDeleted(citation)) && (
+        <VerifiedLabel />
+      )}
       {status === 'interrupted' && (
         <p className="mt-2 text-sm text-stone-500">This answer was stopped before it was done.</p>
       )}

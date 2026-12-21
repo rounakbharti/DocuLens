@@ -1,6 +1,6 @@
-import { DocumentDetail, type DocumentSummary } from '@doculens/shared';
+import { DocumentDetail, type DocumentSummary, type DocumentVersion } from '@doculens/shared';
 import { useEffect, useState, type ReactNode } from 'react';
-import { primaryButton, secondaryButton } from '@/components/button';
+import { dangerButton, primaryButton, secondaryButton } from '@/components/button';
 import { Dialog } from '@/components/dialog';
 import { apiRequest, errorMessage } from '@/lib/api';
 import { formatBytes, formatDate } from '@/lib/format';
@@ -27,6 +27,105 @@ const statusText = {
   ready: 'Ready',
   failed: 'Could not be read',
 };
+
+interface VersionsProps {
+  detail: DocumentDetail;
+  onChange: (detail: DocumentDetail) => void;
+}
+
+function Versions({ detail, onChange }: VersionsProps) {
+  const [step, setStep] = useState<'idle' | 'confirm' | 'deleting'>('idle');
+  const [failure, setFailure] = useState('');
+  const { id, versions, activeVersion: active } = detail;
+  const isOld = (version: DocumentVersion) => active && version.versionNo < active.versionNo;
+
+  function stateOf(version: DocumentVersion) {
+    if (version.id === active?.id) return 'Used for answers';
+    return version.status === 'ready' ? 'Replaced' : statusText[version.status];
+  }
+
+  async function deleteOld() {
+    setStep('deleting');
+    setFailure('');
+    try {
+      onChange(DocumentDetail.parse(await apiRequest('DELETE', `/documents/${id}/versions/old`)));
+      setStep('idle');
+    } catch (err) {
+      setFailure(errorMessage(err));
+      setStep('confirm');
+    }
+  }
+
+  return (
+    <section className="mt-6">
+      <h3 className="font-semibold text-stone-900">Versions</h3>
+      <ul aria-label="Versions" className="mt-1 divide-y divide-stone-200">
+        {versions.map((version) => (
+          <li key={version.id} className="py-2">
+            <div className="flex flex-wrap items-baseline justify-between gap-x-3">
+              <a
+                href={`/api/documents/${id}/versions/${version.id}/file`}
+                target="_blank"
+                rel="noreferrer"
+                className="font-medium text-stone-900 underline underline-offset-4"
+              >
+                Version {version.versionNo}
+              </a>
+              <span className={version.id === active?.id ? 'font-medium text-green-800' : ''}>
+                {stateOf(version)}
+              </span>
+            </div>
+            <span className="block text-stone-500">
+              {version.filename} · {formatBytes(version.sizeBytes)} ·{' '}
+              {formatDate(version.createdAt)}
+            </span>
+          </li>
+        ))}
+      </ul>
+      {step === 'idle' && versions.some(isOld) && (
+        <button
+          type="button"
+          onClick={() => setStep('confirm')}
+          className={`${secondaryButton} mt-3 text-red-700`}
+        >
+          Delete old versions
+        </button>
+      )}
+      {step !== 'idle' && (
+        <div className="mt-3 rounded-lg border border-red-200 bg-red-50 p-4 text-red-950">
+          <p>
+            Delete everything before version {active?.versionNo}? Past answers lose the quotes that
+            came from it. This can’t be undone.
+          </p>
+          <div className="mt-3 flex flex-wrap gap-3">
+            <button
+              type="button"
+              autoFocus
+              onClick={deleteOld}
+              disabled={step === 'deleting'}
+              className={dangerButton}
+            >
+              {step === 'deleting' ? 'Deleting…' : 'Delete permanently'}
+            </button>
+            <button
+              type="button"
+              onClick={() => setStep('idle')}
+              disabled={step === 'deleting'}
+              className={secondaryButton}
+            >
+              Cancel
+            </button>
+          </div>
+        </div>
+      )}
+      {failure && (
+        <p role="alert" className="mt-3 text-red-700">
+          {failure}
+        </p>
+      )}
+    </section>
+  );
+}
 
 export function DetailsDialog({ document, onRetry, onClose }: DetailsDialogProps) {
   const [detail, setDetail] = useState<DocumentDetail>();
@@ -124,29 +223,7 @@ export function DetailsDialog({ document, onRetry, onClose }: DetailsDialogProps
         </section>
       )}
 
-      {detail && (
-        <section className="mt-6">
-          <h3 className="font-semibold text-stone-900">Versions</h3>
-          <ul className="mt-1 divide-y divide-stone-200">
-            {detail.versions.map((version) => (
-              <li key={version.id} className="py-2">
-                <a
-                  href={`/api/documents/${id}/versions/${version.id}/file`}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="font-medium text-stone-900 underline underline-offset-4"
-                >
-                  Version {version.versionNo}
-                </a>
-                <span className="block text-stone-500">
-                  {version.filename} · {formatBytes(version.sizeBytes)} ·{' '}
-                  {formatDate(version.createdAt)}
-                </span>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
+      {detail && <Versions detail={detail} onChange={setDetail} />}
     </Dialog>
   );
 }

@@ -22,7 +22,7 @@ export function CitationPanel({ citation, related, onClose }: CitationPanelProps
 
   return (
     <Dialog
-      title={documentTitle}
+      title={documentTitle ?? 'Source deleted'}
       side
       onClose={onClose}
       actions={
@@ -46,7 +46,11 @@ export function CitationPanel({ citation, related, onClose }: CitationPanelProps
       {related && <p className="mb-2 font-medium">This passage doesn’t answer your question.</p>}
       {details.length > 0 && <p>{details.join(' · ')}</p>}
       {quote === null ? (
-        <p className="mt-4">This document was deleted, so the quote is no longer available.</p>
+        <p className="mt-4">
+          {documentId
+            ? 'The version that this quote came from was deleted, and the quote with it.'
+            : 'You deleted the document that this part of the answer came from. Its name and the quote were removed with it.'}
+        </p>
       ) : (
         <blockquote className="mt-4">
           <Passage text={passage ?? quote} quote={related ? undefined : quote} />
