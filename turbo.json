@@ -23,6 +23,11 @@
     "test": {
       "dependsOn": ["^build"],
       "passThroughEnv": ["DOCKER_*", "TESTCONTAINERS_*"]
+    },
+    "e2e": {
+      "dependsOn": ["build"],
+      "cache": false,
+      "passThroughEnv": ["CI", "DOCKER_*", "TESTCONTAINERS_*", "PLAYWRIGHT_*"]
     }
   }
 }
