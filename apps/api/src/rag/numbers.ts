@@ -1,3 +1,5 @@
+import { isTableRow, isTableSeparator, tableCells } from '../ingestion/extract/markdown-table.js';
+
 // Checks that the numbers in a sentence are in the quotes it cites. A real quote next to a wrong
 // amount or date is the mistake that is easiest to miss and does the most harm.
 
@@ -103,9 +105,12 @@ function numbersIn(quote: string): Set<string> {
   return found;
 }
 
+/** Units such as km2 and names such as CO2, where the digit doesn't count anything. */
+const UNIT_DIGITS = /\b(?:([kcm]?m)[23]|(co)2)\b/g;
+
 /** The numbers a sentence states. Words count when they measure something, as in "two months". */
 function numbersClaimed(sentence: string): NumberFound[] {
-  const text = withoutFullHours(tidy(sentence)).replace(
+  const text = withoutFullHours(tidy(sentence).replace(UNIT_DIGITS, '$1$2')).replace(
     /(?<![\d.,])\d{1,3}(?: \d{3})+(?!\d)/g,
     (digits) => digits.replaceAll(' ', ''),
   );
@@ -136,4 +141,33 @@ export function numbersAreQuoted(sentence: string, quotes: string[]): boolean {
   return numbersClaimed(sentence).every(({ readings }) =>
     readings.some((value) => quoted.has(value)),
   );
+}
+
+/**
+ * For a quote from a table, the headers of the columns that the sentence takes its values from.
+ * A row alone doesn't say that a value is from 2023. A header only counts together with a value
+ * below it, so that a value can't be passed off as one from another column.
+ */
+export function quotedHeaders(sentence: string, quote: string, passage: string): string[] {
+  const lines = passage.split('\n');
+  const separator = lines.findIndex(isTableSeparator);
+  if (separator < 1) return [];
+  const headers = tableCells(lines[separator - 1] ?? '');
+  const claimed = new Set(numbersClaimed(sentence).flatMap(({ readings }) => readings));
+
+  const parts = quote.split(' … ');
+  const start = passage.indexOf(parts[0] ?? '');
+  const end = passage.indexOf(parts.at(-1) ?? '', start) + (parts.at(-1)?.length ?? 0);
+  const found: string[] = [];
+  let offset = 0;
+  lines.forEach((line, i) => {
+    const isQuoted = start !== -1 && offset < end && offset + line.length > start;
+    offset += line.length + 1;
+    if (i <= separator || !isQuoted || !isTableRow(line)) return;
+    tableCells(line).forEach((cell, column) => {
+      const isUsed = [...numbersIn(cell)].some((value) => claimed.has(value));
+      if (isUsed && headers[column]) found.push(headers[column]);
+    });
+  });
+  return found;
 }

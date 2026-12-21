@@ -1,7 +1,7 @@
 import type { ChatEvent, Citation, Message } from '@doculens/shared';
 import type { Llm } from '../ai/types.js';
 import { searchQuery } from './follow-up.js';
-import { numbersAreQuoted } from './numbers.js';
+import { numbersAreQuoted, quotedHeaders } from './numbers.js';
 import { Answer, buildPrompt, sourceId, type AnswerSentence, type Turn } from './prompt.js';
 import { readSentences } from './read-answer.js';
 import { hasReadyDocuments, retrieve, type RetrieveDeps, type Source } from './retrieve.js';
@@ -178,8 +178,10 @@ export async function answerQuestion(
       continue;
     }
     const cited = verifyCitations(sentence, sources, draft.citations);
-    const quotes = cited.flatMap(({ quote }) => quote ?? []);
-    if (text === '' || cited.length === 0 || !numbersAreQuoted(text, quotes)) {
+    const evidence = cited.flatMap(({ quote, passage }) =>
+      quote === null ? [] : [quote, ...quotedHeaders(text, quote, passage ?? '')],
+    );
+    if (text === '' || cited.length === 0 || !numbersAreQuoted(text, evidence)) {
       removed++;
       continue;
     }

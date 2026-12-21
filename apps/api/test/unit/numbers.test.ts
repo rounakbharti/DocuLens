@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { numbersAreQuoted } from '../../src/rag/numbers.js';
+import { numbersAreQuoted, quotedHeaders } from '../../src/rag/numbers.js';
 
 describe('numbersAreQuoted', () => {
   it.each([
@@ -45,5 +45,32 @@ describe('numbersAreQuoted', () => {
     expect(numbersAreQuoted(sentence, ['Lost key $35', 'Parking $120'])).toBe(true);
     expect(numbersAreQuoted(sentence, ['Lost key $35'])).toBe(false);
     expect(numbersAreQuoted(sentence, [])).toBe(false);
+  });
+});
+
+describe('quotedHeaders', () => {
+  const passage = `| Region | 2023 Total | 2024 Total | Area in km2 |
+| --- | --- | --- | --- |
+| North | 1,204 | 980 | 31 |
+| South | 77 | 1,204 | 12 |`;
+  const accepts = (sentence: string, quote: string) =>
+    numbersAreQuoted(sentence, [quote, ...quotedHeaders(sentence, quote, passage)]);
+  const north = 'North | 1,204 | 980 | 31';
+
+  it('lets a sentence name the column of a value', () => {
+    expect(accepts('The 2023 total for the North was 1,204.', north)).toBe(true);
+    expect(accepts('It was 1,204 in 2023 and 980 in 2024.', north)).toBe(true);
+    expect(accepts('The area of the North is 31 km2.', north)).toBe(true);
+    expect(accepts('In 2024 the South had 1,204.', 'South | 77 | 1,204')).toBe(true);
+  });
+
+  it('rejects a value from another column or row', () => {
+    expect(accepts('The 2024 total for the North was 1,204.', north)).toBe(false);
+    expect(accepts('The 2023 total for the North was 77.', north)).toBe(false);
+    expect(accepts('The figures are from 2023.', north)).toBe(false);
+  });
+
+  it('finds nothing in plain text', () => {
+    expect(quotedHeaders('In 2023 it was 5.', 'it was 5', 'In the end it was 5')).toEqual([]);
   });
 });
