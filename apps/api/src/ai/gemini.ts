@@ -1,4 +1,10 @@
-import { ApiError, GoogleGenAI, type Content, type GenerateContentConfig } from '@google/genai';
+import {
+  ApiError,
+  GoogleGenAI,
+  ThinkingLevel,
+  type Content,
+  type GenerateContentConfig,
+} from '@google/genai';
 import pLimit from 'p-limit';
 import { PDFDocument } from 'pdf-lib';
 import { z } from 'zod';
@@ -8,6 +14,8 @@ import type { Llm, Prompt } from './types.js';
 
 const TIMEOUT_MS = 60_000;
 const MAX_CONCURRENT = 4;
+/** How long to leave a model alone once it has turned out to be overloaded. */
+const COOLDOWN_MS = 2 * 60_000;
 
 export interface GeminiOptions {
   apiKey: string;
@@ -35,6 +43,22 @@ function translate(err: unknown): unknown {
   return err instanceof ApiError ? new AiServiceError('Gemini', err.status) : err;
 }
 
+/** Gives up on a stream when nothing has arrived for a while. */
+function watchSilence(timeoutMs: number, signal?: AbortSignal) {
+  const silence = new AbortController();
+  const timer = setTimeout(
+    () => silence.abort(new DOMException('The model went silent', 'TimeoutError')),
+    timeoutMs,
+  );
+  return {
+    signal: signal ? AbortSignal.any([signal, silence.signal]) : silence.signal,
+    reset: () => void timer.refresh(),
+    stop: () => clearTimeout(timer),
+    /** The library may report an abort in its own way. */
+    explain: (err: unknown) => (silence.signal.aborted ? silence.signal.reason : translate(err)),
+  };
+}
+
 export function createGemini({
   apiKey,
   model,
@@ -49,6 +73,7 @@ export function createGemini({
   const limiter = new RateLimiter({ requestsPerMinute, tokensPerMinute: Infinity });
   const concurrency = pLimit(MAX_CONCURRENT);
   const models = [...new Set([model, fallbackModel])];
+  const overloadedUntil = new Map<string, number>();
 
   /** Tries each model in turn, with a few attempts at each. */
   async function withFallback<T>(
@@ -57,11 +82,12 @@ export function createGemini({
     timeoutMs = TIMEOUT_MS,
   ): Promise<T> {
     let failure: unknown;
-    for (const name of models) {
+    const available = models.filter((name) => (overloadedUntil.get(name) ?? 0) <= Date.now());
+    for (const name of available.length > 0 ? available : models) {
       try {
         return await retry(
           async () => {
-            await limiter.acquire(0, signal);
+            await limiter.acquire(0, { signal });
             const timeout = AbortSignal.timeout(timeoutMs);
             try {
               return await call(name, signal ? AbortSignal.any([signal, timeout]) : timeout);
@@ -77,6 +103,7 @@ export function createGemini({
       } catch (err) {
         if (signal?.aborted || !isTemporary(err)) throw err;
         failure = err;
+        overloadedUntil.set(name, Date.now() + COOLDOWN_MS);
       }
     }
     throw failure;
@@ -139,20 +166,44 @@ export function createGemini({
     generateJson: ({ system, user }, schema, { signal, timeoutMs } = {}) =>
       generateJson(user, system, schema, signal, timeoutMs),
 
-    async *streamText({ system, user }: Prompt, { signal } = {}) {
-      // Retrying is only safe until the first piece of text has been passed on.
-      const { first, rest } = await withFallback(async (name) => {
-        const stream = await client.models.generateContentStream({
-          model: name,
-          contents: user,
-          config: { systemInstruction: system, ...(signal && { abortSignal: signal }) },
-        });
-        const rest = stream[Symbol.asyncIterator]();
-        return { first: await rest.next(), rest };
+    async *streamText({ system, user }: Prompt, { signal, schema, timeoutMs = TIMEOUT_MS } = {}) {
+      const config: GenerateContentConfig = {
+        systemInstruction: system,
+        // Someone is waiting for the first words.
+        thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
+        ...(schema && {
+          responseMimeType: 'application/json',
+          responseJsonSchema: z.toJSONSchema(schema),
+        }),
+      };
+      // Trying again is only safe until the first piece of text has been passed on.
+      const { first, rest, silence } = await withFallback(async (name) => {
+        const silence = watchSilence(timeoutMs, signal);
+        try {
+          const stream = await client.models.generateContentStream({
+            model: name,
+            contents: user,
+            config: { ...config, abortSignal: silence.signal },
+          });
+          const rest = stream[Symbol.asyncIterator]();
+          return { first: await rest.next(), rest, silence };
+        } catch (err) {
+          silence.stop();
+          throw silence.explain(err);
+        }
       }, signal);
 
-      for (let next = first; !next.done; next = await rest.next()) {
-        if (next.value.text) yield next.value.text;
+      try {
+        for (let next = first; !next.done; next = await rest.next()) {
+          silence.reset();
+          if (next.value.text) yield next.value.text;
+        }
+      } catch (err) {
+        signal?.throwIfAborted();
+        throw silence.explain(err);
+      } finally {
+        silence.stop();
+        await rest.return?.(undefined);
       }
     },
 

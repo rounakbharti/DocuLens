@@ -11,11 +11,15 @@ export interface Embedder {
     texts: string[],
     options?: CallOptions & { onProgress?: (done: number) => Promise<void> },
   ): Promise<number[][]>;
+  /** Goes ahead of documents, and fails instead of waiting long, because someone is waiting. */
   embedQuery(text: string, options?: CallOptions): Promise<number[]>;
 }
 
 export interface Reranker {
-  /** The most relevant documents first. Each index points into `documents`. */
+  /**
+   * The most relevant documents first. Each index points into `documents`. The last ones are left
+   * out if there are more than the rate limit allows. Fails if it would have to wait.
+   */
   rerank(
     query: string,
     documents: string[],
@@ -37,7 +41,12 @@ export interface Llm {
     /** `timeoutMs` is how long each model gets to answer before the next one is tried. */
     options?: CallOptions & { timeoutMs?: number },
   ): Promise<z.infer<T>>;
-  streamText(prompt: Prompt, options?: CallOptions): AsyncIterable<string>;
+  /** With a schema, the text is JSON that should follow it. */
+  streamText(
+    prompt: Prompt,
+    /** `timeoutMs` is how long a model may be silent, before it starts and in between. */
+    options?: CallOptions & { schema?: z.ZodType; timeoutMs?: number },
+  ): AsyncIterable<string>;
   /** Reads pages by looking at them. Returns Markdown by page number, counted from 1. */
   extractPdfPages(
     pdf: Uint8Array,

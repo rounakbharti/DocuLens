@@ -38,7 +38,7 @@ afterEach(() => {
 
 describe('RateLimiter', () => {
   it('waits until there is room for another request, and for its tokens', async () => {
-    const limiter = new RateLimiter({ requestsPerMinute: 2, tokensPerMinute: 100 });
+    const limiter = new RateLimiter({ requestsPerMinute: 3, tokensPerMinute: 100 });
     const start = Date.now();
     await limiter.acquire(60);
     await limiter.acquire(30);
@@ -57,10 +57,24 @@ describe('RateLimiter', () => {
     expect(Date.now() - start).toBeLessThan(60_000);
   });
 
+  it('keeps a request free for someone who is waiting', async () => {
+    const limiter = new RateLimiter({ requestsPerMinute: 3, tokensPerMinute: 100 });
+    const start = Date.now();
+    await limiter.acquire(1);
+    await limiter.acquire(1);
+    await limiter.acquire(1, { urgent: true });
+    expect(Date.now() - start).toBeLessThan(60_000);
+    await expect(limiter.acquire(1, { urgent: true, maxWaitMs: 1_000 })).rejects.toThrow(
+      'No room within the rate limit',
+    );
+    await limiter.acquire(1);
+    expect(Date.now() - start).toBeGreaterThanOrEqual(60_000);
+  });
+
   it('lets others through when one gives up', async () => {
     const limiter = new RateLimiter({ requestsPerMinute: 1, tokensPerMinute: 100 });
     await limiter.acquire(1);
-    const impatient = limiter.acquire(1, AbortSignal.abort());
+    const impatient = limiter.acquire(1, { signal: AbortSignal.abort() });
     const patient = limiter.acquire(1);
     await expect(impatient).rejects.toThrow();
     await expect(patient).resolves.toBeDefined();
@@ -94,16 +108,16 @@ describe('Voyage', () => {
       return json({ data: data.reverse(), usage: { total_tokens: 1 } });
     });
     const progress: number[] = [];
-    const vectors = await voyage(send).embedDocuments(['a', 'bb', 'c'.repeat(4_000)], {
+    const vectors = await voyage(send).embedDocuments(['a', 'bb', 'c'.repeat(6_000)], {
       onProgress: (done) => Promise.resolve(void progress.push(done)),
     });
-    expect(vectors.map(([first]) => first)).toEqual([1, 2, 4_000]);
+    expect(vectors.map(([first]) => first)).toEqual([1, 2, 6_000]);
     expect(progress).toEqual([2, 3]);
     expect(urls).toHaveLength(2);
   });
 
   it('tries again when rate limited, but not when the key is wrong', async () => {
-    const statuses = [429, 503, 200];
+    const statuses = [429, 200];
     const { send, urls } = fakeFetch(() =>
       json(
         { data: [{ index: 0, embedding: vector(1) }], usage: { total_tokens: 1 } },
@@ -111,7 +125,7 @@ describe('Voyage', () => {
       ),
     );
     await expect(voyage(send).embedQuery('hello')).resolves.toHaveLength(EMBEDDING_DIMENSIONS);
-    expect(urls).toHaveLength(3);
+    expect(urls).toHaveLength(2);
 
     const refused = fakeFetch(() => json({ detail: 'secret text' }, 401));
     await expect(voyage(refused.send).embedQuery('hello')).rejects.toThrow(
@@ -137,6 +151,27 @@ describe('Voyage', () => {
   });
 });
 
+describe('reranking within the rate limit', () => {
+  it('leaves out what does not fit, and fails instead of waiting for the next minute', async () => {
+    const sent: unknown[] = [];
+    const { send } = fakeFetch((_, body) => {
+      sent.push(body.documents);
+      return json({ data: [], usage: { total_tokens: 800 } });
+    });
+    const reranker = createVoyage({
+      apiKey: 'key',
+      rerankModel: 'rerank-3',
+      rateLimit: { requestsPerMinute: 3, tokensPerMinute: 1_000 },
+      fetch: send,
+    });
+    const documents = ['a', 'b', 'c'].map((letter) => letter.repeat(1_600));
+    await reranker.rerank('q', documents, 3);
+    expect(sent).toEqual([documents.slice(0, 2)]);
+    await expect(reranker.rerank('q', documents, 3)).rejects.toThrow('No room');
+    expect(sent).toHaveLength(1);
+  });
+});
+
 describe('Gemini', () => {
   const reply = (text: string) =>
     json({ candidates: [{ content: { role: 'model', parts: [{ text }] } }] });
@@ -159,6 +194,12 @@ describe('Gemini', () => {
     );
     expect(await llm.generateText(prompt)).toBe('Hi');
     expect(models()).toEqual(['main', 'main', 'main', 'spare']);
+    // It is left alone for a while, then gets another chance.
+    await llm.generateText(prompt);
+    expect(models().slice(4)).toEqual(['spare']);
+    vi.setSystemTime(Date.now() + 3 * 60_000);
+    await llm.generateText(prompt);
+    expect(models().slice(5, 6)).toEqual(['main']);
   });
 
   it('moves on to the second model when the first does not answer in time', async () => {
@@ -199,6 +240,36 @@ describe('Gemini', () => {
     await expect(broken.llm.generateJson(prompt, schema)).rejects.toThrow(
       'Gemini returned invalid JSON',
     );
+  });
+
+  it('streams from the second model when the first stays silent', async () => {
+    const models: string[] = [];
+    const llm = createGemini({
+      apiKey: 'key',
+      model: 'main',
+      fallbackModel: 'spare',
+      requestsPerMinute: 1000,
+      fetch: (input, init) => {
+        const url = input instanceof Request ? input.url : String(input);
+        const signal = input instanceof Request ? input.signal : init?.signal;
+        models.push(url.includes('main') ? 'main' : 'spare');
+        if (!url.includes('main')) {
+          const event = { candidates: [{ content: { parts: [{ text: 'Hi' }] } }] };
+          return Promise.resolve(
+            new Response(`data: ${JSON.stringify(event)}\r\n\r\n`, {
+              headers: { 'Content-Type': 'text/event-stream' },
+            }),
+          );
+        }
+        return new Promise((_, reject) => {
+          signal?.addEventListener('abort', () => reject(signal.reason as Error));
+        });
+      },
+    });
+    const parts: string[] = [];
+    for await (const part of llm.streamText(prompt, { timeoutMs: 50 })) parts.push(part);
+    expect(parts).toEqual(['Hi']);
+    expect(models).toEqual(['main', 'spare']);
   });
 
   it('streams text', async () => {
