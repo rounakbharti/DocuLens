@@ -4,7 +4,7 @@
 
 DocuLens lets you upload your own documents (PDF, DOCX, TXT and Markdown) and ask questions about them in plain language. Each answer cites the page and passage it came from, and when the documents don't contain an answer, DocuLens says so instead of guessing.
 
-> In active development. Accounts, the document library, document processing and chat with citations are in place.
+> In active development. Accounts, the document library with versions, document processing, chat with citations and permanent deletion are in place.
 
 ## Tech stack
 
@@ -74,6 +74,20 @@ The threshold of 0.35 comes from trying 23 questions on two documents. For the 1
 Answers are streamed as server-sent events. Closing the page or pressing Stop ends the request to the model and keeps what was written so far. The last three answered questions of a conversation are passed along, so follow-up questions work.
 
 Each user can ask 10 questions a minute and 200 a day. When Voyage's rate limit is used up, a question is answered without reranking. If the search by meaning would have to wait more than 20 seconds for it, only the word search is used. On an account without a payment method, expect about one reranked question a minute. If the main Gemini model is overloaded or slow, `gemini-3.5-flash-lite` takes over.
+
+## Versions and deletion
+
+A new version is processed while the previous one stays in use. Once it is ready, answers come from the new one only. Earlier answers keep the quote and the number of the version they were based on. Old versions can be deleted in the details of a document.
+
+Deleting is permanent and happens in one transaction:
+
+- **A document** goes with all its versions, files, passages, search data and queued jobs. Past answers stay, but their sources only say "Source deleted", without the name or the quote. An answer can repeat what the document said, so there is an option to delete the conversations with it.
+- **A conversation** goes with its messages and quotes.
+- **An account** goes with everything in it, after entering the email and password again.
+
+If a document is being processed or quoted in an answer at that moment, nothing of it is saved afterwards. A test checks all of this: it uploads a document with a random word, asks about it, deletes it, and then looks for that word in every column of every table, the job queue and the logs.
+
+Postgres itself takes longer to forget. Deleted rows stay in its data files until a vacuum, which runs automatically, and the space is overwritten later. The write-ahead log and any backups keep them until those expire.
 
 ## Data isolation
 
