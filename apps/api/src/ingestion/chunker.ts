@@ -10,6 +10,7 @@ const OVERLAP_TOKENS = 80;
 /** Shorter sections are kept together with the next one. */
 const MIN_SECTION_TOKENS = 100;
 const MAX_HEADING_TOKENS = 60;
+const SEPARATOR = '\n\n';
 
 export interface Chunk {
   text: string;
@@ -18,6 +19,8 @@ export interface Chunk {
   sectionPath: string | null;
   pageStart: number | null;
   pageEnd: number | null;
+  /** Where each page starts in the text. Null for formats without pages. */
+  pageOffsets: { page: number; offset: number }[] | null;
   tokenCount: number;
 }
 
@@ -161,19 +164,28 @@ export function chunkDocument(pages: Page[]): Chunk[] {
   /** How many blocks of `current` are only there as overlap. */
   let repeated = 0;
 
-  const join = (blocks: Block[]) => blocks.map((block) => block.text).join('\n\n');
+  const join = (blocks: Block[]) => blocks.map((block) => block.text).join(SEPARATOR);
   const size = () => estimateTokens(join(current));
   const add = (blocks: Block[], text: string, kind: Chunk['kind']) => {
     // A heading above the first subsection shouldn't widen the path.
     const body = blocks.filter((block) => block.kind !== 'heading');
     const paths = (body.length ? body : blocks).map((block) => block.path);
     const numbers = blocks.flatMap(({ page }) => (page === null ? [] : [page]));
+    const pageOffsets: NonNullable<Chunk['pageOffsets']> = [];
+    let offset = 0;
+    for (const block of blocks) {
+      if (block.page !== null && pageOffsets.at(-1)?.page !== block.page) {
+        pageOffsets.push({ page: block.page, offset });
+      }
+      offset += block.text.length + SEPARATOR.length;
+    }
     chunks.push({
       text,
       kind,
       sectionPath: commonPath(paths).join(' > ') || null,
       pageStart: numbers.length ? Math.min(...numbers) : null,
       pageEnd: numbers.length ? Math.max(...numbers) : null,
+      pageOffsets: pageOffsets.length ? pageOffsets : null,
       tokenCount: estimateTokens(text),
     });
   };

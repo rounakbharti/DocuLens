@@ -148,6 +148,8 @@ export const chunks = pgTable(
     contextHeader: text().notNull().default(''),
     pageStart: integer(),
     pageEnd: integer(),
+    /** Where each page starts in the text, to tell which page a quote is on. */
+    pageOffsets: jsonb().$type<{ page: number; offset: number }[]>(),
     sectionPath: text(),
     kind: chunkKind().notNull().default('text'),
     tokenCount: integer().notNull(),
@@ -216,6 +218,8 @@ export const citations = pgTable(
     chunkId: uuid(),
     documentId: uuid(),
     versionId: uuid(),
+    /** The number that stands for this citation in the message. */
+    position: integer().notNull().default(1),
     page: integer(),
     citedText: text(),
     documentTitle: text().notNull(),

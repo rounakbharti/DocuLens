@@ -15,6 +15,7 @@ describe('chunkDocument', () => {
         sectionPath: 'Lease',
         pageStart: 1,
         pageEnd: 1,
+        pageOffsets: [{ page: 1, offset: 0 }],
         tokenCount: 9,
       },
     ]);
@@ -84,6 +85,17 @@ describe('chunkDocument', () => {
     const long = chunkDocument([1, 2].map((page) => ({ page, text: prose(page * 100, 60) })));
     expect(long[0]).toMatchObject({ pageStart: 1, pageEnd: 1 });
     expect(long.at(-1)).toMatchObject({ pageStart: 2, pageEnd: 2 });
+  });
+
+  it('records where each page starts in the text', () => {
+    const [chunk] = chunkDocument([
+      { page: 3, text: '# Rent\n\nFirst page.' },
+      { page: 4, text: 'Second page.\n\nStill the second.' },
+    ]);
+    expect(chunk?.pageOffsets?.map(({ page }) => page)).toEqual([3, 4]);
+    expect(chunk?.text.slice(chunk.pageOffsets?.[1]?.offset)).toBe(
+      'Second page.\n\nStill the second.',
+    );
   });
 
   it('gives a table its own chunk', () => {
