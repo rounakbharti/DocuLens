@@ -1,4 +1,5 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
+import { DrizzleQueryError } from 'drizzle-orm';
 import { pino, type DestinationStream, type Logger } from 'pino';
 import { pinoHttp } from 'pino-http';
 
@@ -7,6 +8,11 @@ export type { Logger };
 // Errors can carry request data in extra properties (body-parser attaches the raw body),
 // so only these fields are ever written.
 function serializeError(err: Error) {
+  // The message and stack of a failed query include its parameters, so log the cause instead.
+  if (err instanceof DrizzleQueryError) {
+    const { name, message, stack } = err.cause ?? new Error('Query failed');
+    return { type: name, message, stack, query: err.query };
+  }
   return { type: err.name, message: err.message, stack: err.stack };
 }
 
