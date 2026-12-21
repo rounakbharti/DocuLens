@@ -34,7 +34,8 @@ export interface Llm {
   generateJson<T extends z.ZodType>(
     prompt: Prompt,
     schema: T,
-    options?: CallOptions,
+    /** `timeoutMs` is how long each model gets to answer before the next one is tried. */
+    options?: CallOptions & { timeoutMs?: number },
   ): Promise<z.infer<T>>;
   streamText(prompt: Prompt, options?: CallOptions): AsyncIterable<string>;
   /** Reads pages by looking at them. Returns Markdown by page number, counted from 1. */

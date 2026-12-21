@@ -2,6 +2,8 @@ import { z } from 'zod';
 import type { CallOptions, Llm } from '../ai/types.js';
 
 const MAX_CHARACTERS = 60_000;
+/** The document waits for its summary, so a slow model is given up on quickly. */
+const TIMEOUT_MS = 20_000;
 
 const Summary = z.object({
   summary: z.string().min(1).describe('Two or three sentences on what the document is and covers'),
@@ -24,7 +26,10 @@ export async function summarise(
   options: CallOptions,
 ): Promise<Summary> {
   const user = `Title: ${title}\n\n<document>\n${text.slice(0, MAX_CHARACTERS)}\n</document>`;
-  const result = await llm.generateJson({ system: SYSTEM, user }, Summary, options);
+  const result = await llm.generateJson({ system: SYSTEM, user }, Summary, {
+    ...options,
+    timeoutMs: TIMEOUT_MS,
+  });
   return {
     summary: result.summary,
     keyTopics: result.keyTopics.slice(0, 6),

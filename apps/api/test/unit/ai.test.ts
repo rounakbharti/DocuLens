@@ -161,6 +161,28 @@ describe('Gemini', () => {
     expect(models()).toEqual(['main', 'main', 'main', 'spare']);
   });
 
+  it('moves on to the second model when the first does not answer in time', async () => {
+    const models: string[] = [];
+    const llm = createGemini({
+      apiKey: 'key',
+      model: 'main',
+      fallbackModel: 'spare',
+      requestsPerMinute: 1000,
+      fetch: (input, init) => {
+        const url = input instanceof Request ? input.url : String(input);
+        const signal = input instanceof Request ? input.signal : init?.signal;
+        models.push(url.includes('main') ? 'main' : 'spare');
+        if (!url.includes('main')) return Promise.resolve(reply('{"answer": 1}'));
+        return new Promise((_, reject) => {
+          signal?.addEventListener('abort', () => reject(signal.reason as Error));
+        });
+      },
+    });
+    const schema = z.object({ answer: z.number() });
+    expect(await llm.generateJson(prompt, schema, { timeoutMs: 50 })).toEqual({ answer: 1 });
+    expect(models).toEqual(['main', 'spare']);
+  });
+
   it('does not repeat a request that was refused', async () => {
     const { llm, models } = gemini(() => json({ error: { message: 'bad' } }, 400));
     await expect(llm.generateText(prompt)).rejects.toThrow('Gemini responded with status 400');

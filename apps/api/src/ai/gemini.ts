@@ -54,6 +54,7 @@ export function createGemini({
   async function withFallback<T>(
     call: (model: string, signal: AbortSignal) => Promise<T>,
     signal?: AbortSignal,
+    timeoutMs = TIMEOUT_MS,
   ): Promise<T> {
     let failure: unknown;
     for (const name of models) {
@@ -61,7 +62,7 @@ export function createGemini({
         return await retry(
           async () => {
             await limiter.acquire(0, signal);
-            const timeout = AbortSignal.timeout(TIMEOUT_MS);
+            const timeout = AbortSignal.timeout(timeoutMs);
             try {
               return await call(name, signal ? AbortSignal.any([signal, timeout]) : timeout);
             } catch (err) {
@@ -71,7 +72,7 @@ export function createGemini({
               throw translate(err);
             }
           },
-          { attempts: 3, delayMs: 1_000, maxDelayMs: 15_000, signal },
+          { attempts: 3, delayMs: 1_000, maxDelayMs: 15_000, signal, retryTimeouts: false },
         );
       } catch (err) {
         if (signal?.aborted || !isTemporary(err)) throw err;
@@ -85,17 +86,22 @@ export function createGemini({
     contents: string | Content[],
     config: GenerateContentConfig,
     signal?: AbortSignal,
+    timeoutMs?: number,
   ): Promise<string> {
     return concurrency(() =>
-      withFallback(async (name, abortSignal) => {
-        const { text } = await client.models.generateContent({
-          model: name,
-          contents,
-          config: { ...config, abortSignal },
-        });
-        if (!text) throw new Error('Gemini returned no text');
-        return text;
-      }, signal),
+      withFallback(
+        async (name, abortSignal) => {
+          const { text } = await client.models.generateContent({
+            model: name,
+            contents,
+            config: { ...config, abortSignal },
+          });
+          if (!text) throw new Error('Gemini returned no text');
+          return text;
+        },
+        signal,
+        timeoutMs,
+      ),
     );
   }
 
@@ -104,6 +110,7 @@ export function createGemini({
     systemInstruction: string,
     schema: T,
     signal?: AbortSignal,
+    timeoutMs?: number,
   ): Promise<z.infer<T>> {
     const text = await generate(
       contents,
@@ -113,6 +120,7 @@ export function createGemini({
         responseJsonSchema: z.toJSONSchema(schema),
       },
       signal,
+      timeoutMs,
     );
     let json: unknown;
     try {
@@ -128,8 +136,8 @@ export function createGemini({
     generateText: ({ system, user }, { signal } = {}) =>
       generate(user, { systemInstruction: system }, signal),
 
-    generateJson: ({ system, user }, schema, { signal } = {}) =>
-      generateJson(user, system, schema, signal),
+    generateJson: ({ system, user }, schema, { signal, timeoutMs } = {}) =>
+      generateJson(user, system, schema, signal, timeoutMs),
 
     async *streamText({ system, user }: Prompt, { signal } = {}) {
       // Retrying is only safe until the first piece of text has been passed on.

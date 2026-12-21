@@ -24,11 +24,13 @@ export interface RetryOptions {
   delayMs: number;
   maxDelayMs: number;
   signal?: AbortSignal | undefined;
+  /** Whether a request that got no answer in time is worth repeating. */
+  retryTimeouts?: boolean;
 }
 
 export async function retry<T>(
   fn: () => Promise<T>,
-  { attempts, delayMs, maxDelayMs, signal }: RetryOptions,
+  { attempts, delayMs, maxDelayMs, signal, retryTimeouts = true }: RetryOptions,
 ): Promise<T> {
   for (let attempt = 1; ; attempt++) {
     signal?.throwIfAborted();
@@ -36,6 +38,7 @@ export async function retry<T>(
       return await fn();
     } catch (err) {
       if (attempt >= attempts || !isTemporary(err)) throw err;
+      if (!retryTimeouts && err instanceof Error && err.name === 'TimeoutError') throw err;
       const longest = Math.min(maxDelayMs, delayMs * 2 ** (attempt - 1));
       // Jitter, so that requests that failed together don't come back together.
       await sleep(longest * (0.5 + Math.random() / 2), undefined, { signal });
