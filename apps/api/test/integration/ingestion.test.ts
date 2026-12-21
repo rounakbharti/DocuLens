@@ -14,7 +14,14 @@ import {
 } from 'vitest';
 import type { Embedder } from '../../src/ai/types.js';
 import { defaultLimits } from '../../src/config/limits.js';
-import { chunks, documents, users } from '../../src/db/schema.js';
+import {
+  chunks,
+  citations,
+  conversations,
+  documents,
+  messages,
+  users,
+} from '../../src/db/schema.js';
 import {
   deleteDocument,
   getDocument,
@@ -23,11 +30,12 @@ import {
 } from '../../src/documents/store.js';
 import { inspectFile } from '../../src/documents/inspect-file.js';
 import type { IngestDeps } from '../../src/ingestion/ingest-version.js';
+import { queueReindex } from '../../src/ingestion/reindex.js';
 import { startIngestQueue, type IngestQueue } from '../../src/ingestion/queue.js';
 import { createIngestWorker } from '../../src/ingestion/worker.js';
 import { createLogger } from '../../src/lib/logger.js';
 import { fakeEmbedder, fakeLlm, fakeSummary } from '../fixtures/ai.js';
-import { makePdf } from '../fixtures/files.js';
+import { makePdf, makeScan } from '../fixtures/files.js';
 import { connect } from './helpers.js';
 
 const logger = createLogger('silent');
@@ -60,6 +68,7 @@ const work = (overrides: Partial<IngestDeps> = {}) =>
       llm: fakeLlm(),
       logger,
       maxCharacters: 10_000,
+      maxVisualPages: 60,
       ...overrides,
     }),
   );
@@ -194,6 +203,87 @@ describe('processing a document', { timeout: 30_000 }, () => {
     expect(await settled(id, 'ready')).toMatchObject({ chunkCount: 1, summary: null });
   });
 
+  it('reads scanned pages visually and turns their tables into table chunks', async () => {
+    const { id } = await upload('Fees.pdf', await makeScan(['scan', 'empty', 'scan']));
+    await work({
+      llm: fakeLlm({
+        readPage: (page) =>
+          page === 1
+            ? '# Fees\n\nTable 1: Services\n\n| Item | Fee |\n| --- | --- |\n| Lost key | 35 |'
+            : '| Parking | 120 |\n| --- | --- |\n| Storage | 45 |',
+      }),
+    });
+    const document = await settled(id, 'ready');
+    expect(document.notes).toEqual([
+      'Pages 1, 3: read from an image. Check important details in the original.',
+    ]);
+    const tables = (await chunksOf(id)).filter(({ kind }) => kind === 'table');
+    expect(tables).toMatchObject([
+      { pageStart: 1, sectionPath: 'Fees > Table 1: Services' },
+      { pageStart: 3, sectionPath: 'Fees' },
+    ]);
+  });
+
+  it('says so when a scan cannot be read', async () => {
+    const { id } = await upload('Scan.pdf', await makeScan(['scan']));
+    await work({ llm: fakeLlm({ readPage: () => '' }) });
+    expect((await settled(id, 'failed')).latestVersion.error).toMatch(/no text that could be read/);
+  });
+
+  it('can process a document again while it stays in use, and keeps citations linked', async () => {
+    const { id, latestVersion } = await upload(
+      'a.txt',
+      'The rent is 900 dollars. It is due monthly.',
+    );
+    let embedded = 0;
+    const statuses: string[] = [];
+    await work({
+      embedder: {
+        ...fakeEmbedder,
+        async embedDocuments(texts, options) {
+          embedded++;
+          statuses.push((await read(id)).latestVersion.status);
+          return fakeEmbedder.embedDocuments(texts, options);
+        },
+      },
+    });
+    await settled(id, 'ready');
+    const [before] = await chunksOf(id);
+    const messageId = randomUUID();
+    await db.withUser(userId, async (tx) => {
+      const conversationId = randomUUID();
+      await tx.insert(conversations).values({ id: conversationId, userId, title: 'Rent' });
+      await tx
+        .insert(messages)
+        .values({ id: messageId, conversationId, userId, role: 'assistant', content: '900' });
+      await tx.insert(citations).values({
+        messageId,
+        userId,
+        chunkId: before?.id,
+        documentId: id,
+        versionId: latestVersion.id,
+        citedText: 'The rent is … due monthly',
+        documentTitle: 'a',
+      });
+    });
+
+    const other = await queueReindex({ admin, db, queue }, 'nobody@example.com');
+    expect(other).toBe(0);
+    expect(await queueReindex({ admin, db, queue }, `${userId}@EXAMPLE.com`)).toBe(1);
+    const after = await vi.waitFor(
+      async () => {
+        const [chunk] = await chunksOf(id);
+        expect(chunk?.id).not.toBe(before?.id);
+        return chunk;
+      },
+      { timeout: 10_000 },
+    );
+    expect(embedded).toBe(2);
+    expect(statuses).toEqual(['processing', 'ready']);
+    const [citation] = await db.withUser(userId, (tx) => tx.select().from(citations));
+    expect(citation?.chunkId).toBe(after?.id);
+  });
+
   it('stops quietly when the document is deleted halfway', async () => {
     const { id } = await upload('a.txt', 'Some text.');
     const ingest = vi.fn(
@@ -209,6 +299,7 @@ describe('processing a document', { timeout: 30_000 }, () => {
         llm: fakeLlm(),
         logger,
         maxCharacters: 10_000,
+        maxVisualPages: 60,
       }).ingest,
     );
     await queue.process({ ingest, giveUp: () => Promise.reject(new Error('not expected')) });

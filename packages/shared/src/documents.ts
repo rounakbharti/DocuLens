@@ -53,6 +53,8 @@ export const DocumentDetail = DocumentSummary.extend({
   /** Describes the active version. Null if it could not be summarised. */
   summary: z.string().nullable(),
   keyTopics: z.array(z.string()),
+  /** What to know about how the active version was read, such as pages that were scans. */
+  notes: z.array(z.string()),
 });
 
 export const DocumentList = z.object({ documents: z.array(DocumentSummary) });

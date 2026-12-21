@@ -29,6 +29,7 @@ await queue.process(
     llm: ai.llm,
     logger,
     maxCharacters: defaultLimits.charactersPerDocument,
+    maxVisualPages: defaultLimits.visualPagesPerDocument,
   }),
 );
 

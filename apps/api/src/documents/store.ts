@@ -96,6 +96,7 @@ export async function getDocument(tx: Tx, documentId: string): Promise<DocumentD
     .select({
       summary: documentVersions.summary,
       keyTopics: documentVersions.keyTopics,
+      notes: documentVersions.notes,
       chunkCount: tx.$count(chunks, eq(chunks.versionId, documentVersions.id)),
     })
     .from(documentVersions)
@@ -108,6 +109,7 @@ export async function getDocument(tx: Tx, documentId: string): Promise<DocumentD
     chunkCount: active?.chunkCount ?? 0,
     summary: active?.summary ?? null,
     keyTopics: active?.keyTopics ?? [],
+    notes: active?.notes ?? [],
   };
 }
 

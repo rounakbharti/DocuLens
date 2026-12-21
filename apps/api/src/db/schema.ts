@@ -103,6 +103,8 @@ export const documentVersions = pgTable(
     summary: text(),
     keyTopics: jsonb().$type<string[]>(),
     suggestedQuestions: jsonb().$type<string[]>(),
+    /** What the user should know about how the file was read. */
+    notes: jsonb().$type<string[]>(),
     createdAt: createdAt(),
   },
   (t) => [

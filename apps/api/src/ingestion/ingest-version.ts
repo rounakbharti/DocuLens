@@ -1,10 +1,12 @@
-import { and, eq, ne } from 'drizzle-orm';
+import { and, eq, ne, sql } from 'drizzle-orm';
 import type { Embedder, Llm } from '../ai/types.js';
 import type { Database, Tx } from '../db/client.js';
-import { chunks, documents, documentVersions, fileBlobs } from '../db/schema.js';
+import { chunks, citations, documents, documentVersions, fileBlobs } from '../db/schema.js';
 import type { Logger } from '../lib/logger.js';
 import { chunkDocument } from './chunker.js';
-import { extractText } from './extract/index.js';
+import { joinContinuedTables } from './extract/continued-tables.js';
+import { extractText, type ExtractedPage } from './extract/index.js';
+import { readVisually } from './extract/read-visually.js';
 import type { IngestJob } from './queue.js';
 import { summarise, type Summary } from './summary.js';
 import { UnprocessableFile } from './unprocessable-file.js';
@@ -15,6 +17,8 @@ export interface IngestDeps {
   llm: Llm;
   logger: Logger;
   maxCharacters: number;
+  /** How many pages of a document may be read visually, which takes a request for every few. */
+  maxVisualPages: number;
 }
 
 /** The document was deleted while it was being processed. */
@@ -62,11 +66,25 @@ export async function ingestVersion(
   }
 }
 
-async function run(deps: IngestDeps, { userId, versionId }: IngestJob, signal: AbortSignal) {
+/** The first sentence, to tell passages of different documents apart when they are embedded. */
+const firstSentence = (text: string) => /^[^]{20,300}?[.!?](?=\s|$)/.exec(text)?.[0];
+
+async function run(
+  deps: IngestDeps,
+  { userId, versionId, reindex = false }: IngestJob,
+  signal: AbortSignal,
+) {
   const { db, embedder, llm, logger } = deps;
   const startedAt = Date.now();
-  const setProgress = (progress: number) =>
-    db.withUser(userId, (tx) => updateVersion(tx, versionId, { progress }));
+  const setProgress = async (progress: number) => {
+    // To the user, a version that is processed again stays ready.
+    if (!reindex) await db.withUser(userId, (tx) => updateVersion(tx, versionId, { progress }));
+  };
+  const checkLength = (pages: ExtractedPage[]) => {
+    if (pages.reduce((sum, page) => sum + page.text.length, 0) > deps.maxCharacters) {
+      throw new UnprocessableFile('This document has too much text. Split it into smaller files.');
+    }
+  };
 
   const version = await db.withUser(userId, async (tx) => {
     const [row] = await tx
@@ -82,34 +100,27 @@ async function run(deps: IngestDeps, { userId, versionId }: IngestJob, signal: A
       .innerJoin(fileBlobs, eq(fileBlobs.versionId, documentVersions.id))
       .where(eq(documentVersions.id, versionId));
     if (!row) throw new VersionGone();
-    if (row.status !== 'ready') {
+    if (row.status !== 'ready' && !reindex) {
       await updateVersion(tx, versionId, { status: 'processing', progress: 10, error: null });
     }
     return row;
   });
   // The job finished before, but the queue didn't get to hear about it.
-  if (version.status === 'ready') return;
+  if ((version.status === 'ready') !== reindex) return;
 
-  const pages = await extractText(version.mime, version.data, signal);
-  const characters = pages.reduce((sum, page) => sum + page.text.length, 0);
-  if (characters > deps.maxCharacters) {
-    throw new UnprocessableFile('This document has too much text. Split it into smaller files.');
+  const extracted = await extractText(version.mime, version.data, signal);
+  checkLength(extracted);
+  const reading = await readVisually(deps, version.data, extracted, {
+    maxPages: deps.maxVisualPages,
+    signal,
+    onProgress: (done, total) => setProgress(10 + Math.floor((done / total) * 25)),
+  });
+  const pages = joinContinuedTables(reading.pages);
+  checkLength(pages);
+  if (pages.every(({ text }) => text === '')) {
+    throw new UnprocessableFile('This PDF has no text that could be read.');
   }
   await setProgress(40);
-
-  const passages = chunkDocument(pages).map((chunk) => ({
-    ...chunk,
-    contextHeader: [version.title, chunk.sectionPath].filter(Boolean).join(' > '),
-  }));
-  await setProgress(45);
-
-  const embeddings = await embedder.embedDocuments(
-    passages.map(({ contextHeader, text }) => `${contextHeader}\n\n${text}`),
-    {
-      signal,
-      onProgress: (done) => setProgress(50 + Math.floor((done / passages.length) * 40)),
-    },
-  );
 
   let summary: Summary | undefined;
   try {
@@ -120,6 +131,25 @@ async function run(deps: IngestDeps, { userId, versionId }: IngestJob, signal: A
     // Worth having, but the document can be searched without it.
     logger.warn({ err, versionId }, 'could not summarise the document');
   }
+
+  const passages = chunkDocument(pages).map((chunk) => ({
+    ...chunk,
+    contextHeader: [version.title, chunk.sectionPath].filter(Boolean).join(' > '),
+  }));
+  await setProgress(50);
+
+  // Only for the embedding. In the search by words, every passage would match the summary.
+  const about = summary && firstSentence(summary.summary);
+  const embeddings = await embedder.embedDocuments(
+    passages.map(({ contextHeader, text }) =>
+      [about ? `${contextHeader} — ${about}` : contextHeader, text].join('\n\n'),
+    ),
+    {
+      signal,
+      onProgress: (done) => setProgress(50 + Math.floor((done / passages.length) * 40)),
+    },
+  );
+
   await setProgress(95);
 
   signal.throwIfAborted();
@@ -131,13 +161,16 @@ async function run(deps: IngestDeps, { userId, versionId }: IngestJob, signal: A
     userId,
     embedding: embeddings[ordinal],
   }));
-  await db.withUser(userId, (tx) => activate(tx, version.documentId, versionId, rows, summary));
+  await db.withUser(userId, (tx) =>
+    activate(tx, version.documentId, versionId, rows, { ...summary, notes: reading.notes }),
+  );
 
   logger.info(
     {
       versionId,
       pages: pages.length,
       complexPages: pages.filter((page) => page.complex).length,
+      visualRequests: reading.requests,
       chunks: rows.length,
       tokens: rows.reduce((sum, row) => sum + row.tokenCount, 0),
       ms: Date.now() - startedAt,
@@ -153,7 +186,7 @@ async function activate(
   documentId: string,
   versionId: string,
   rows: (typeof chunks.$inferInsert)[],
-  summary: Summary | undefined,
+  results: VersionChanges,
 ): Promise<void> {
   // Versions of a document that finish together take turns here.
   const [document] = await tx
@@ -166,7 +199,7 @@ async function activate(
     status: 'ready',
     progress: 100,
     error: null,
-    ...summary,
+    ...results,
   });
 
   const versionNumbers = new Map(
@@ -185,6 +218,15 @@ async function activate(
   for (let i = 0; i < rows.length; i += INSERT_ROWS) {
     await tx.insert(chunks).values(rows.slice(i, i + INSERT_ROWS));
   }
+  // When a version is processed again, answers that quote it are linked to the new passages.
+  const quoteStart = sql`split_part(${citations.citedText}, ' … ', 1)`;
+  await tx
+    .update(citations)
+    .set({
+      chunkId: sql`(select c.id from chunks c where c.version_id = ${versionId}
+        and strpos(c.text, ${quoteStart}) > 0 order by c.ordinal limit 1)`,
+    })
+    .where(and(eq(citations.versionId, versionId), ne(citations.citedText, '')));
   await tx
     .update(documents)
     .set({ activeVersionId: versionId })

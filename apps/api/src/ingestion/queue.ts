@@ -14,6 +14,8 @@ const CONCURRENT_JOBS = 2;
 export interface IngestJob {
   versionId: string;
   userId: string;
+  /** Processes a version again that is ready already. */
+  reindex?: boolean;
 }
 
 export interface IngestHandlers {
@@ -62,8 +64,13 @@ export async function startIngestQueue(
   await boss.updateQueue(INGEST_QUEUE, options);
 
   return {
-    async enqueue(tx, { versionId, userId }) {
-      await boss.send(INGEST_QUEUE, { versionId, userId }, { db: fromDrizzle(tx, sql) });
+    async enqueue(tx, { versionId, userId, reindex = false }) {
+      await boss.send(
+        INGEST_QUEUE,
+        { versionId, userId, ...(reindex && { reindex }) },
+        // New uploads go first, because someone is waiting for them.
+        { db: fromDrizzle(tx, sql), priority: reindex ? -1 : 0 },
+      );
     },
 
     async process({ ingest, giveUp }) {

@@ -35,6 +35,7 @@ await queue.process(
     llm,
     logger,
     maxCharacters: defaultLimits.charactersPerDocument,
+    maxVisualPages: defaultLimits.visualPagesPerDocument,
   }),
 );
 

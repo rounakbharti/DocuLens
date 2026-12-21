@@ -10,6 +10,8 @@ export interface Limits {
   questionsPerDay: number;
   fileBytes: number;
   pagesPerDocument: number;
+  /** Scans and pages with complicated tables, which are read by the language model. */
+  visualPagesPerDocument: number;
   /** Extracted text, for formats where pages can't be counted. */
   charactersPerDocument: number;
   documentsPerUser: number;
@@ -24,6 +26,7 @@ export const defaultLimits: Limits = {
   questionsPerDay: 200,
   fileBytes: MAX_FILE_BYTES,
   pagesPerDocument: 500,
+  visualPagesPerDocument: 60,
   charactersPerDocument: 2_000_000,
   documentsPerUser: 50,
   storageBytesPerUser: 200 * MB,
