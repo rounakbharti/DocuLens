@@ -4,3 +4,4 @@ const base =
 /** Class names shared by buttons and links that look like buttons. */
 export const primaryButton = `${base} bg-stone-900 text-white hover:bg-stone-700`;
 export const secondaryButton = `${base} border border-stone-300 bg-white hover:bg-stone-100`;
+export const dangerButton = `${base} bg-red-700 text-white hover:bg-red-800`;

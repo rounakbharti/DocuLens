@@ -1,12 +1,10 @@
 import Link from 'next/link';
-import { redirect } from 'next/navigation';
 import type { ReactNode } from 'react';
 import { LogoutButton } from '@/components/logout-button';
-import { getCurrentUser } from '@/lib/session';
+import { getCurrentUser } from '@/lib/server-api';
 
 export default async function AppLayout({ children }: { children: ReactNode }) {
   const user = await getCurrentUser();
-  if (!user) redirect('/login');
 
   return (
     <div className="flex min-h-screen flex-col">

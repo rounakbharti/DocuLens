@@ -2,9 +2,10 @@
 
 import { fieldErrors, LoginRequest, SignupRequest } from '@doculens/shared';
 import Link from 'next/link';
-import { useRef, useState, useSyncExternalStore, type SubmitEvent } from 'react';
-import { ApiRequestError, apiPost } from '@/lib/api';
+import { useRef, useState, type SubmitEvent } from 'react';
+import { ApiRequestError, apiRequest, errorMessage } from '@/lib/api';
 import { loadPage } from '@/lib/load-page';
+import { useHydrated } from '@/lib/use-hydrated';
 import { primaryButton } from './button';
 import { TextField } from './text-field';
 
@@ -27,8 +28,6 @@ const copy = {
   },
 };
 
-const subscribe = () => () => {};
-
 export function AuthForm({ mode }: { mode: 'signup' | 'login' }) {
   const form = useRef<HTMLFormElement>(null);
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -36,11 +35,7 @@ export function AuthForm({ mode }: { mode: 'signup' | 'login' }) {
   const [pending, setPending] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   // Until React takes over, submitting would reload the page with the password in the address.
-  const ready = useSyncExternalStore(
-    subscribe,
-    () => true,
-    () => false,
-  );
+  const ready = useHydrated();
   const text = copy[mode];
 
   function showFieldErrors(fields: Record<string, string>) {
@@ -64,12 +59,12 @@ export function AuthForm({ mode }: { mode: 'signup' | 'login' }) {
     setErrors({});
     setPending(true);
     try {
-      await apiPost(`/auth/${mode}`, input.data);
+      await apiRequest('POST', `/auth/${mode}`, input.data);
       loadPage('/app');
     } catch (err) {
       const fields = err instanceof ApiRequestError ? err.fields : {};
       if (Object.keys(fields).length > 0) showFieldErrors(fields);
-      else setFailure(err instanceof Error ? err.message : 'Something went wrong. Try again.');
+      else setFailure(errorMessage(err));
       setPending(false);
     }
   }

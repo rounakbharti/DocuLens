@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { apiPost } from '@/lib/api';
+import { apiRequest } from '@/lib/api';
 import { loadPage } from '@/lib/load-page';
 import { secondaryButton } from './button';
 
@@ -13,7 +13,7 @@ export function LogoutButton() {
     setPending(true);
     setFailed(false);
     try {
-      await apiPost('/auth/logout');
+      await apiRequest('POST', '/auth/logout');
       loadPage('/login');
     } catch {
       setFailed(true);

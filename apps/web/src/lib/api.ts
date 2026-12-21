@@ -1,34 +1,99 @@
 import { ApiError } from '@doculens/shared';
+import { loadPage } from './load-page';
 
+type ErrorBody = Partial<ApiError['error']>;
+
+/** A failed request. The message can be shown as is. */
 export class ApiRequestError extends Error {
-  constructor(
-    message: string,
-    readonly fields: Record<string, string> = {},
-  ) {
-    super(message);
+  readonly code: string | undefined;
+  readonly fields: Record<string, string>;
+  readonly documentId: string | undefined;
+
+  constructor({ message, code, fields, documentId }: ErrorBody = {}) {
+    super(message ?? 'Something went wrong. Try again.');
     this.name = 'ApiRequestError';
+    this.code = code;
+    this.fields = fields ?? {};
+    this.documentId = documentId;
   }
 }
 
-/** Sends JSON to the API from the browser. Throws an error whose message can be shown as is. */
-export async function apiPost(path: string, body?: unknown): Promise<unknown> {
+export const errorMessage = (err: unknown) =>
+  err instanceof ApiRequestError ? err.message : new ApiRequestError().message;
+
+const unreachable = () =>
+  new ApiRequestError({
+    message: 'Could not reach the server. Check your connection and try again.',
+  });
+
+function parseResponse(status: number, text: string): unknown {
+  let data: unknown;
+  try {
+    data = JSON.parse(text);
+  } catch {
+    // Empty responses, and error pages from something in front of the API.
+  }
+  if (status >= 200 && status < 300) return data;
+
+  const failure = ApiError.safeParse(data);
+  const error = new ApiRequestError(failure.data?.error);
+  // The session ended while the page was open.
+  if (error.code === 'unauthenticated') loadPage('/login');
+  throw error;
+}
+
+/** Calls the API from the browser. */
+export async function apiRequest(
+  method: 'GET' | 'POST' | 'DELETE',
+  path: string,
+  body?: unknown,
+): Promise<unknown> {
   let res: Response;
+  let text: string;
   try {
     res = await fetch(`/api${path}`, {
-      method: 'POST',
+      method,
       credentials: 'include',
       headers: body === undefined ? undefined : { 'Content-Type': 'application/json' },
       body: body === undefined ? undefined : JSON.stringify(body),
     });
+    text = await res.text();
   } catch {
-    throw new ApiRequestError('Could not reach the server. Check your connection and try again.');
+    throw unreachable();
   }
+  return parseResponse(res.status, text);
+}
 
-  const data: unknown = await res.json().catch(() => undefined);
-  if (!res.ok) {
-    const failure = ApiError.safeParse(data);
-    if (!failure.success) throw new ApiRequestError('Something went wrong. Try again.');
-    throw new ApiRequestError(failure.data.error.message, failure.data.error.fields);
-  }
-  return data;
+export interface UploadOptions {
+  /** Adds a version to this document. */
+  documentId?: string | undefined;
+  /** Creates a separate document even if one has the same name. */
+  asNew?: boolean | undefined;
+}
+
+/** Uploads one file. Uses XMLHttpRequest because fetch cannot report upload progress. */
+export function uploadFile(
+  file: File,
+  { documentId, asNew }: UploadOptions,
+  onProgress: (percent: number) => void,
+): Promise<unknown> {
+  const form = new FormData();
+  if (documentId) form.append('documentId', documentId);
+  if (asNew) form.append('asNew', 'true');
+  form.append('file', file);
+
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open('POST', '/api/documents');
+    xhr.upload.onprogress = ({ loaded, total }) => onProgress(Math.round((loaded / total) * 100));
+    xhr.onerror = () => reject(unreachable());
+    xhr.onload = () => {
+      try {
+        resolve(parseResponse(xhr.status, xhr.responseText));
+      } catch (err) {
+        reject(err as Error);
+      }
+    };
+    xhr.send(form);
+  });
 }
