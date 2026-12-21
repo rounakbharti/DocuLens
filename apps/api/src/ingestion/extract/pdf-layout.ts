@@ -172,12 +172,9 @@ const TABLE_ROWS = 3;
 const BULLET = /^[•◦▪‣●○■∙·–]\s*/;
 const LIST_ITEM = /^(-|\(?(\d{1,3}|[a-z]|[ivx]{2,4})[.)])\s/i;
 
-/** Pages that plain text extraction probably doesn't do justice to. */
-export function isComplex({ lines }: PageLayout): boolean {
-  const characters = lines.reduce((sum, line) => sum + lineText(line).length, 0);
-  const tableLines = lines.filter((line) => line.cells.length >= TABLE_CELLS);
-  return characters < 50 || tableLines.length >= TABLE_ROWS;
-}
+/** Whether a page has next to no text, like a scan. */
+export const isSparse = ({ lines }: PageLayout) =>
+  lines.reduce((sum, line) => sum + lineText(line).length, 0) < 50;
 
 /** Consecutive lines from `start` with the same number of cells, when there are enough of them. */
 function tableAt(lines: Line[], start: number): Line[] | undefined {
@@ -186,6 +183,35 @@ function tableAt(lines: Line[], start: number): Line[] | undefined {
   let end = start;
   while (lines[end]?.cells.length === columns) end++;
   return end - start >= TABLE_ROWS ? lines.slice(start, end) : undefined;
+}
+
+/**
+ * Whether a page has a table that can't be rebuilt from the position of its text alone, because of
+ * empty or merged cells or text that wraps. A regular grid is not a problem.
+ */
+export function hasIrregularTable({ lines }: PageLayout): boolean {
+  if (lines.filter((line) => line.cells.length >= TABLE_CELLS).length < TABLE_ROWS) return false;
+  let previousEnd: number | undefined;
+  for (let i = 0; i < lines.length; i++) {
+    const table = tableAt(lines, i);
+    if (!table) {
+      if ((lines[i]?.cells.length ?? 0) >= TABLE_CELLS) return true;
+      continue;
+    }
+    const end = i + table.length;
+    // A last row with fewer cells, or a header above that covers several columns.
+    if (lines[end]?.cells.length === 2) return true;
+    const above = lines[i - 1];
+    const [first] = table;
+    if (above && first && first.y - above.y < first.size * 2.5) {
+      if (above.cells.length === 2 || above.x >= (first.cells[1]?.x ?? 0) - first.size) return true;
+    }
+    // Lines in between that belong to a cell.
+    if (previousEnd !== undefined && i - previousEnd <= 2) return true;
+    previousEnd = end;
+    i = end - 1;
+  }
+  return false;
 }
 
 /** Whether a sentence ends well before the edge that the lines around it reach. */

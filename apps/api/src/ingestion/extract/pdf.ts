@@ -1,10 +1,17 @@
 import { createRequire } from 'node:module';
 import { dirname } from 'node:path';
-import { getDocument, Util, VerbosityLevel } from 'pdfjs-dist/legacy/build/pdf.mjs';
+import {
+  getDocument,
+  OPS,
+  Util,
+  VerbosityLevel,
+  type PDFPageProxy,
+} from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { cleanText } from './clean-text.js';
 import {
   bodySize,
-  isComplex,
+  hasIrregularTable,
+  isSparse,
   layOutPage,
   stripRepeatedEdges,
   toMarkdown,
@@ -19,8 +26,21 @@ const cMapUrl = `${packageDir.replaceAll('\\', '/')}/cmaps/`;
 export interface PdfPage {
   page: number;
   text: string;
-  /** Has a table or hardly any text, so reading it visually would work better. */
+  /** A scan or a complicated table, so looking at the page works better than its text. */
   complex: boolean;
+}
+
+const DRAWING = new Set<number>([
+  OPS.paintImageXObject,
+  OPS.paintInlineImageXObject,
+  OPS.paintImageMaskXObject,
+  OPS.constructPath,
+]);
+
+/** Tells a scan from an empty page. */
+async function hasDrawing(page: PDFPageProxy): Promise<boolean> {
+  const { fnArray } = await page.getOperatorList();
+  return fnArray.some((operation) => DRAWING.has(operation));
 }
 
 export async function extractPdf(data: Buffer, signal?: AbortSignal): Promise<PdfPage[]> {
@@ -33,6 +53,7 @@ export async function extractPdf(data: Buffer, signal?: AbortSignal): Promise<Pd
   try {
     const pdf = await loading.promise;
     const layouts: PageLayout[] = [];
+    const scans = new Set<number>();
     for (let number = 1; number <= pdf.numPages; number++) {
       signal?.throwIfAborted();
       const page = await pdf.getPage(number);
@@ -53,7 +74,9 @@ export async function extractPdf(data: Buffer, signal?: AbortSignal): Promise<Pd
         if (Math.abs(b) > Math.abs(a)) return [];
         return [{ text: item.str, x, y, width: item.width, size: Math.hypot(c, d) }];
       });
-      layouts.push(layOutPage(texts, viewport.width));
+      const layout = layOutPage(texts, viewport.width);
+      layouts.push(layout);
+      if (isSparse(layout) && (await hasDrawing(page))) scans.add(number);
       page.cleanup();
     }
 
@@ -62,7 +85,7 @@ export async function extractPdf(data: Buffer, signal?: AbortSignal): Promise<Pd
     return pages.map((page, i) => ({
       page: i + 1,
       text: cleanText(toMarkdown(page, body)),
-      complex: isComplex(page),
+      complex: scans.has(i + 1) || hasIrregularTable(page),
     }));
   } finally {
     await loading.destroy();

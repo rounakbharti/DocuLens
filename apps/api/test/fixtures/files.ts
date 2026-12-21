@@ -1,4 +1,5 @@
 import { crc32 } from 'node:zlib';
+import { PDFDocument } from 'pdf-lib';
 
 export interface PdfText {
   text: string;
@@ -95,4 +96,20 @@ export function makeDocx(text: string, body = `<w:p><w:r><w:t>${text}</w:t></w:r
     '_rels/.rels': `${xml}<Relationships xmlns="${office}/package/2006/relationships"><Relationship Id="rId1" Type="${office}/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>`,
     'word/document.xml': `${xml}<w:document xmlns:w="${office}/wordprocessingml/2006/main"><w:body>${body}</w:body></w:document>`,
   });
+}
+
+const PIXEL = Buffer.from(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAAAAAA6fptVAAAACklEQVR4nGNgAAAAAgABc3UBGAAAAABJRU5ErkJggg==',
+  'base64',
+);
+
+/** A PDF whose pages are pictures, as a scanner makes them, or empty. */
+export async function makeScan(pages: ('scan' | 'empty')[]): Promise<Buffer> {
+  const pdf = await PDFDocument.create();
+  const image = await pdf.embedPng(PIXEL);
+  for (const kind of pages) {
+    const page = pdf.addPage([612, 792]);
+    if (kind === 'scan') page.drawImage(image, { x: 0, y: 0, width: 612, height: 792 });
+  }
+  return Buffer.from(await pdf.save());
 }

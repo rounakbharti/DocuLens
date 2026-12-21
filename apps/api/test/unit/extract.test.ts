@@ -2,7 +2,7 @@ import { FILE_TYPES } from '@doculens/shared';
 import { describe, expect, it } from 'vitest';
 import { cleanText } from '../../src/ingestion/extract/clean-text.js';
 import { extractText } from '../../src/ingestion/extract/index.js';
-import { makeDocx, makePdf, type PdfText } from '../fixtures/files.js';
+import { makeDocx, makePdf, makeScan, type PdfText } from '../fixtures/files.js';
 
 const LEFT = 72;
 /** Consecutive lines of text, `step` points apart. */
@@ -106,7 +106,7 @@ describe('PDF extraction', () => {
     );
   });
 
-  it('turns aligned rows into a table and marks the page as complex', async () => {
+  it('turns aligned rows into a table', async () => {
     const rows = [
       ['Item', 'Quantity', 'Price'],
       ['Desk', '2', '$300'],
@@ -118,14 +118,61 @@ describe('PDF extraction', () => {
         row.map((text, column) => ({ text, x: LEFT + column * 150, y: 120 + i * 16 })),
       ),
     ]);
-    expect(page?.complex).toBe(true);
+    expect(page?.complex).toBe(false);
     expect(page?.text).toContain(
       '| Item | Quantity | Price |\n| --- | --- | --- |\n| Desk | 2 | $300 |\n| Chair | 4 | $120 |',
     );
   });
 
-  it('refuses a PDF without any text', async () => {
-    await expect(readPdf([], [])).rejects.toThrow(/may be a scan/);
+  it.each([
+    [
+      'cells are missing',
+      [
+        ['A', '1', '2'],
+        ['B', '3'],
+        ['C', '4', '5'],
+        ['D', '6', '7'],
+      ],
+    ],
+    [
+      'a header covers several columns',
+      [
+        ['', 'Total'],
+        ['X', 'Y', 'Z'],
+        ['A', '1', '2'],
+        ['B', '3', '4'],
+      ],
+    ],
+    [
+      'text wraps',
+      [
+        ['A', '1', '2'],
+        ['B', '3', '4'],
+        ['C', '5', '6'],
+        ['(estimated)'],
+        ['D', '7', '8'],
+        ['E', '9', '10'],
+        ['F', '11', '12'],
+      ],
+    ],
+  ])('marks a table as complicated when %s', async (_, rows) => {
+    const [page] = await readPdf([
+      { text: 'Everything below was delivered on time, as agreed before.', x: LEFT, y: 60 },
+      ...rows.flatMap((row, i) =>
+        row.flatMap((text, column) =>
+          text ? { text, x: LEFT + column * 150, y: 120 + i * 16 } : [],
+        ),
+      ),
+    ]);
+    expect(page?.complex).toBe(true);
+  });
+
+  it('tells scanned pages from empty ones', async () => {
+    const pages = await extractText(FILE_TYPES.pdf, await makeScan(['scan', 'empty']));
+    expect(pages).toEqual([
+      { page: 1, text: '', complex: true },
+      { page: 2, text: '', complex: false },
+    ]);
   });
 });
 

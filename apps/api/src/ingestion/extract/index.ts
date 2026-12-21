@@ -9,22 +9,18 @@ export interface ExtractedPage {
   page: number | null;
   /** Markdown. */
   text: string;
+  /** A page of a PDF that should be looked at, because its text alone says too little. */
   complex: boolean;
 }
 
+/** Reads the text that is stored in a file. The pages of a scanned PDF come back empty. */
 export async function extractText(
   mime: string,
   data: Buffer,
   signal?: AbortSignal,
 ): Promise<ExtractedPage[]> {
   if (mime === FILE_TYPES.pdf) {
-    const pages = await extractPdf(data, signal);
-    if (pages.every(({ text }) => text === '')) {
-      throw new UnprocessableFile(
-        'This PDF has no text to read. It may be a scan, which isn’t supported yet.',
-      );
-    }
-    return pages;
+    return extractPdf(data, signal);
   }
 
   const text =
