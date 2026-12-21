@@ -115,6 +115,8 @@ async function run(
     signal,
     onProgress: (done, total) => setProgress(10 + Math.floor((done / total) * 25)),
   });
+  // The passages there are now are probably better, so leave them until all pages can be read.
+  if (reindex && reading.incomplete) throw new Error('Some pages could not be read for now');
   const pages = joinContinuedTables(reading.pages);
   checkLength(pages);
   if (pages.every(({ text }) => text === '')) {

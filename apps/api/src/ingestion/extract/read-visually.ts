@@ -17,6 +17,8 @@ export interface VisualReading {
   /** What the user should know about how the pages were read. */
   notes: string[];
   requests: number;
+  /** Whether pages were left out because the model was overloaded, so that trying later may help. */
+  incomplete: boolean;
 }
 
 export interface VisualReadingOptions {
@@ -155,5 +157,5 @@ export async function readVisually(
     complex.length > maxPages &&
       `This document has ${complex.length} scanned or complicated pages. Only ${maxPages} were looked at closely.`,
   ].filter((note) => note !== false);
-  return { pages: result, notes, requests };
+  return { pages: result, notes, requests, incomplete: outage !== undefined };
 }

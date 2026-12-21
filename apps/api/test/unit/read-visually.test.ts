@@ -91,7 +91,8 @@ describe('readVisually', () => {
       throw new AiServiceError('Gemini', 503);
     };
     await expect(read([page(1), page(2)], overloaded)).rejects.toThrow('503');
-    const { pages, sent } = await read([page(1, 'A 1 2'), page(2)], overloaded);
+    const { pages, sent, incomplete } = await read([page(1, 'A 1 2'), page(2)], overloaded);
+    expect(incomplete).toBe(true);
     expect(pages[0]?.text).toBe('A 1 2');
     expect(sent).toHaveLength(1);
   });
