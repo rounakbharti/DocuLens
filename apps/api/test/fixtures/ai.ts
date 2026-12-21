@@ -75,6 +75,8 @@ export interface FakeLlmOptions {
   json?: unknown;
   /** The answer that is streamed, in small pieces. */
   answer?: (prompt: Prompt) => unknown;
+  /** The Markdown for a page that is read visually. */
+  readPage?: (page: number) => string;
   /** Time between the pieces. */
   delayMs?: number;
 }
@@ -82,6 +84,7 @@ export interface FakeLlmOptions {
 export const fakeLlm = ({
   json = fakeSummary,
   answer = quoteBestSentence,
+  readPage,
   delayMs = 0,
 }: FakeLlmOptions = {}): Llm => ({
   generateText: unexpected,
@@ -93,7 +96,8 @@ export const fakeLlm = ({
       yield piece;
     }
   },
-  extractPdfPages: unexpected,
+  extractPdfPages: (_pdf, pages) =>
+    readPage ? Promise.resolve(new Map(pages.map((page) => [page, readPage(page)]))) : unexpected(),
 });
 
 /** The gate lets questions through that share at least one longer word with a passage. */
