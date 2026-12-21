@@ -1,3 +1,6 @@
+import Link from 'next/link';
+import { primaryButton, secondaryButton } from '@/components/button';
+
 const features = [
   {
     title: 'Answers with sources',
@@ -25,6 +28,14 @@ export default function HomePage() {
         <p className="mt-6 max-w-xl text-lg leading-8 text-stone-600">
           Upload your PDFs, Word files and notes, then ask questions in plain language.
         </p>
+        <div className="mt-8 flex gap-3">
+          <Link href="/signup" className={primaryButton}>
+            Get started
+          </Link>
+          <Link href="/login" className={secondaryButton}>
+            Log in
+          </Link>
+        </div>
 
         <ul className="mt-16 grid gap-8 border-t border-stone-200 pt-10 sm:grid-cols-3">
           {features.map((feature) => (
