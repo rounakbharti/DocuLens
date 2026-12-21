@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseEnv } from '../src/config/env.js';
+import { parseEnv } from '../../src/config/env.js';
 
 describe('parseEnv', () => {
   it('applies defaults and strips a trailing slash from the origin', () => {

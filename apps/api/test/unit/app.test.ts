@@ -1,8 +1,8 @@
 import { ApiError, HealthResponse } from '@doculens/shared';
 import request from 'supertest';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { createApp } from '../src/app.js';
-import { createLogger } from '../src/lib/logger.js';
+import { createApp } from '../../src/app.js';
+import { createLogger } from '../../src/lib/logger.js';
 
 const WEB_ORIGIN = 'http://localhost:3000';
 
