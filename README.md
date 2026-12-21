@@ -4,14 +4,14 @@
 
 DocuLens lets you upload your own documents (PDF, DOCX, TXT and Markdown) and ask questions about them in plain language. Each answer cites the page and passage it came from, and when the documents don't contain an answer, DocuLens says so instead of guessing.
 
-> In active development. The project foundation is in place; document upload and chat are being built next.
+> In active development. Accounts and private storage are in place; document upload and chat are being built next.
 
 ## Tech stack
 
 - **Web:** Next.js, React, Tailwind CSS
 - **API:** Express 5, Zod, Pino
 - **Database:** Postgres with pgvector, Drizzle ORM
-- **Tooling:** TypeScript, pnpm workspaces, Turborepo, Vitest, Testcontainers, ESLint, Prettier
+- **Tooling:** TypeScript, pnpm workspaces, Turborepo, Vitest, Testcontainers, Playwright, ESLint, Prettier
 
 ## Getting started
 
@@ -27,6 +27,10 @@ pnpm dev
 
 The web app runs at http://localhost:3000 and the API at http://localhost:4000. The web app proxies `/api/*` to the API, so http://localhost:3000/api/health should return `{"status":"ok"}`.
 
+## Accounts
+
+Passwords are hashed with argon2id. A session is a random token in an `HttpOnly`, `SameSite=Lax` cookie, and the database stores only its hash, so logging out ends the session on the server too. The API accepts changes only from the web app's own origin and limits sign-up and login attempts by address and by email.
+
 ## Data isolation
 
 Every table is protected by Postgres row-level security. The API connects as `doculens_app`, a role that cannot bypass it, and queries on user data run in a transaction tied to a single user. A query that forgets to filter by user still returns only that user's rows. Migrations run separately, as the schema owner.
@@ -38,6 +42,7 @@ Every table is protected by Postgres row-level security. The API connects as `do
 | `pnpm dev`         | Run the web app and the API            |
 | `pnpm build`       | Build every package                    |
 | `pnpm test`        | Run the tests, needs Docker            |
+| `pnpm e2e`         | Run the browser tests, needs Docker    |
 | `pnpm db:up`       | Start Postgres in Docker               |
 | `pnpm db:migrate`  | Apply database migrations              |
 | `pnpm db:generate` | Create a migration from schema changes |
@@ -47,6 +52,8 @@ Every table is protected by Postgres row-level security. The API connects as `do
 | `pnpm format`      | Format the code with Prettier          |
 
 To run only the tests that don't need Docker, use `pnpm --filter @doculens/api test:unit`.
+
+The browser tests use the same ports as `pnpm dev`, so stop it first. Before the first run, install the browser with `pnpm --filter @doculens/web exec playwright install chromium`.
 
 ## Project structure
 
