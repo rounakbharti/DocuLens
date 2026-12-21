@@ -41,6 +41,8 @@ export const DocumentSummary = z.object({
   /** The version answers come from. Null until one has been processed. */
   activeVersion: DocumentVersion.nullable(),
   latestVersion: DocumentVersion,
+  /** Questions that the active version answers. */
+  suggestedQuestions: z.array(z.string()),
 });
 
 /** Versions are listed newest first. */

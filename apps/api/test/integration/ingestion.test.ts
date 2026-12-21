@@ -57,7 +57,7 @@ const work = (overrides: Partial<IngestDeps> = {}) =>
     createIngestWorker({
       db,
       embedder: fakeEmbedder,
-      llm: fakeLlm(fakeSummary),
+      llm: fakeLlm(),
       logger,
       maxCharacters: 10_000,
       ...overrides,
@@ -190,7 +190,7 @@ describe('processing a document', { timeout: 30_000 }, () => {
 
   it('is ready without a summary when that fails', async () => {
     const { id } = await upload('a.txt', 'Some text.');
-    await work({ llm: fakeLlm({ nonsense: true }) });
+    await work({ llm: fakeLlm({ json: { nonsense: true } }) });
     expect(await settled(id, 'ready')).toMatchObject({ chunkCount: 1, summary: null });
   });
 
@@ -206,7 +206,7 @@ describe('processing a document', { timeout: 30_000 }, () => {
             return fakeEmbedder.embedDocuments(...args);
           },
         },
-        llm: fakeLlm(fakeSummary),
+        llm: fakeLlm(),
         logger,
         maxCharacters: 10_000,
       }).ingest,

@@ -27,12 +27,21 @@ const versionColumns = {
   error,
   createdAt,
   documentId: documentVersions.documentId,
+  suggestedQuestions: documentVersions.suggestedQuestions,
 };
 
 type DocumentRow = typeof documents.$inferSelect;
-type VersionRow = Omit<DocumentVersion, 'createdAt'> & { createdAt: Date; documentId: string };
+type VersionRow = Omit<DocumentVersion, 'createdAt'> & {
+  createdAt: Date;
+  documentId: string;
+  suggestedQuestions: string[] | null;
+};
 
-function toVersion({ documentId: _, ...version }: VersionRow): DocumentVersion {
+function toVersion({
+  documentId: _document,
+  suggestedQuestions: _questions,
+  ...version
+}: VersionRow): DocumentVersion {
   return { ...version, createdAt: version.createdAt.toISOString() };
 }
 
@@ -49,6 +58,8 @@ function toSummary(document: DocumentRow, rows: VersionRow[]) {
     activeVersion: versions.find((version) => version.id === document.activeVersionId) ?? null,
     latestVersion,
     versions,
+    suggestedQuestions:
+      rows.find((row) => row.id === document.activeVersionId)?.suggestedQuestions ?? [],
   } satisfies DocumentSummary & { versions: DocumentVersion[] };
 }
 
