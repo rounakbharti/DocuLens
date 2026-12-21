@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { LoginRequest, SignupRequest, type User } from '@doculens/shared';
-import { DrizzleQueryError } from 'drizzle-orm';
+import { DrizzleQueryError, eq } from 'drizzle-orm';
 import { Router, type RequestHandler } from 'express';
 import { ipKeyGenerator } from 'express-rate-limit';
 import pg from 'pg';
@@ -9,6 +9,7 @@ import type { SessionCookie } from '../auth/session-cookie.js';
 import { createSession, endSession } from '../auth/sessions.js';
 import type { Database } from '../db/client.js';
 import { users } from '../db/schema.js';
+import type { IngestQueue } from '../ingestion/queue.js';
 import { HttpError } from '../lib/http-error.js';
 import { parseBody } from '../lib/validate.js';
 import { rateLimitBy } from '../middleware/rate-limit.js';
@@ -17,6 +18,7 @@ import { currentUserId, requireAuth } from '../middleware/require-auth.js';
 interface AuthDeps {
   db: Database;
   cookie: SessionCookie;
+  queue: IngestQueue;
   /** Sign-up and login attempts allowed per minute, for each address and for each email. */
   attemptsPerMinute: number;
 }
@@ -28,7 +30,7 @@ const isDuplicateEmail = (err: unknown) =>
   err.cause instanceof pg.DatabaseError &&
   err.cause.code === UNIQUE_VIOLATION;
 
-export function authRouter({ db, cookie, attemptsPerMinute }: AuthDeps): Router {
+export function authRouter({ db, cookie, queue, attemptsPerMinute }: AuthDeps): Router {
   const router = Router();
 
   const limitAddress = rateLimitBy(attemptsPerMinute, (req) => ipKeyGenerator(req.ip ?? ''));
@@ -99,6 +101,35 @@ export function authRouter({ db, cookie, attemptsPerMinute }: AuthDeps): Router 
     const body: User = user;
     res.json(body);
   });
+
+  /** Deletes the account and everything in it. Asks for the login again, as it can't be undone. */
+  router.delete(
+    '/me',
+    limitAddress,
+    requireAuth(db, cookie),
+    validate(LoginRequest),
+    limitEmail,
+    async (req, res) => {
+      const { email, password } = req.body as LoginRequest;
+      const userId = currentUserId(req);
+      const [user] = await db.withUser(userId, (tx) => tx.select().from(users));
+      const valid = await verifyPassword(user?.passwordHash, password);
+      const fields: Record<string, string> = {};
+      if (user?.email !== email) fields.email = 'This isn’t the email of your account';
+      else if (!valid) fields.password = 'This isn’t your password';
+      if (Object.keys(fields).length > 0) {
+        throw new HttpError(403, 'not_confirmed', 'Your account was not deleted', { fields });
+      }
+
+      // Every other table refers to the user and is emptied along with it.
+      await db.withUser(userId, async (tx) => {
+        await queue.cancel(tx, { userId });
+        await tx.delete(users).where(eq(users.id, userId));
+      });
+      cookie.clear(res);
+      res.status(204).end();
+    },
+  );
 
   return router;
 }
