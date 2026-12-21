@@ -7,7 +7,7 @@ import { runMigrations } from '../src/db/migrations.js';
 import { startIngestQueue } from '../src/ingestion/queue.js';
 import { createIngestWorker } from '../src/ingestion/worker.js';
 import { createLogger } from '../src/lib/logger.js';
-import { fakeEmbedder, fakeLlm, fakeSummary } from './fixtures/ai.js';
+import { fakeAi, fakeLlm } from './fixtures/ai.js';
 
 // The API for browser tests, on a throwaway database and without calling any AI service.
 const container = await new PostgreSqlContainer('pgvector/pgvector:pg17').start();
@@ -19,13 +19,14 @@ app.password = 'doculens_app';
 await runMigrations({ adminUrl, appUrl: app.href });
 
 const logger = createLogger('warn');
+const ai = { ...fakeAi, llm: fakeLlm({ delayMs: 10 }) };
 const db = createDatabase(app.href, logger);
 const queue = await startIngestQueue(app.href, logger);
 await queue.process(
   createIngestWorker({
     db,
-    embedder: fakeEmbedder,
-    llm: fakeLlm(fakeSummary),
+    embedder: ai.embedder,
+    llm: ai.llm,
     logger,
     maxCharacters: defaultLimits.charactersPerDocument,
   }),
@@ -36,4 +37,5 @@ createApp({
   logger,
   db,
   queue,
+  ai,
 }).listen(Number(new URL(env.API_URL ?? 'http://localhost:4000').port));

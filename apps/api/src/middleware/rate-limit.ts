@@ -3,15 +3,19 @@ import { rateLimit } from 'express-rate-limit';
 import { HttpError } from '../lib/http-error.js';
 
 /** Counts requests per key in memory, which is enough while the API is a single process. */
-export function rateLimitBy(perMinute: number, key: (req: Request) => string): RequestHandler {
+export function rateLimitBy(
+  limit: number,
+  key: (req: Request) => string,
+  { windowMs = 60_000, message = 'Too many attempts. Try again in a minute.' } = {},
+): RequestHandler {
   return rateLimit({
-    windowMs: 60_000,
-    limit: perMinute,
+    windowMs,
+    limit,
     standardHeaders: 'draft-8',
     legacyHeaders: false,
     keyGenerator: key,
     handler: () => {
-      throw new HttpError(429, 'rate_limited', 'Too many attempts. Try again in a minute.');
+      throw new HttpError(429, 'rate_limited', message);
     },
   });
 }

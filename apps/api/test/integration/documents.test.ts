@@ -8,6 +8,7 @@ import type { Limits } from '../../src/config/limits.js';
 import { citations } from '../../src/db/schema.js';
 import { INGEST_QUEUE, startIngestQueue, type IngestQueue } from '../../src/ingestion/queue.js';
 import { createLogger } from '../../src/lib/logger.js';
+import { fakeAi } from '../fixtures/ai.js';
 import { makeDocx, makeEncryptedPdf, makePdf } from '../fixtures/files.js';
 import { connect, seedUser } from './helpers.js';
 
@@ -25,6 +26,7 @@ const buildApp = (limits: Partial<Limits> = {}) =>
     logger,
     db,
     queue,
+    ai: fakeAi,
     limits: { authAttemptsPerMinute: 1000, uploadsPerMinute: 1000, ...limits },
   });
 
@@ -160,6 +162,7 @@ describe('uploading', () => {
       logger,
       db,
       queue: { ...queue, enqueue: () => Promise.reject(new Error('queue is down')) },
+      ai: fakeAi,
     });
     expectError(await upload('a.txt', 'a', {}, { target }), 500, 'internal_error');
     expect((await get('/documents')).body).toEqual({ documents: [] });

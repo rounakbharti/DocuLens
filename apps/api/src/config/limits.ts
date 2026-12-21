@@ -6,6 +6,8 @@ export interface Limits {
   /** Sign-up and login attempts per minute, for each address and for each email. */
   authAttemptsPerMinute: number;
   uploadsPerMinute: number;
+  questionsPerMinute: number;
+  questionsPerDay: number;
   fileBytes: number;
   pagesPerDocument: number;
   /** Extracted text, for formats where pages can't be counted. */
@@ -18,6 +20,8 @@ export interface Limits {
 export const defaultLimits: Limits = {
   authAttemptsPerMinute: 10,
   uploadsPerMinute: 20,
+  questionsPerMinute: 10,
+  questionsPerDay: 200,
   fileBytes: MAX_FILE_BYTES,
   pagesPerDocument: 500,
   charactersPerDocument: 2_000_000,

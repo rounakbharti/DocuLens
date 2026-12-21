@@ -12,7 +12,7 @@ const env = loadEnv();
 const logger = createLogger(env.LOG_LEVEL);
 const db = createDatabase(env.DATABASE_URL, logger);
 
-const embedder = createVoyage({
+const voyage = createVoyage({
   apiKey: env.VOYAGE_API_KEY,
   rerankModel: env.VOYAGE_RERANK_MODEL,
   rateLimit: {
@@ -31,14 +31,20 @@ const queue = await startIngestQueue(env.DATABASE_URL, logger);
 await queue.process(
   createIngestWorker({
     db,
-    embedder,
+    embedder: voyage,
     llm,
     logger,
     maxCharacters: defaultLimits.charactersPerDocument,
   }),
 );
 
-const server = createApp({ env, logger, db, queue }).listen(env.PORT, (error) => {
+const server = createApp({
+  env,
+  logger,
+  db,
+  queue,
+  ai: { embedder: voyage, reranker: voyage, llm },
+}).listen(env.PORT, (error) => {
   if (error) {
     logger.fatal({ err: error }, 'could not start the api');
     process.exit(1);

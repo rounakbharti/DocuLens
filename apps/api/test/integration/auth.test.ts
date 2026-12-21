@@ -7,6 +7,7 @@ import { createApp } from '../../src/app.js';
 import { hashToken, SESSION_LIFETIME } from '../../src/auth/sessions.js';
 import { sessions, users } from '../../src/db/schema.js';
 import { createLogger } from '../../src/lib/logger.js';
+import { fakeAi } from '../fixtures/ai.js';
 import { unusedQueue } from '../fixtures/queue.js';
 import { connect } from './helpers.js';
 
@@ -21,6 +22,7 @@ const buildApp = (authAttemptsPerMinute = 1000, origin = WEB_ORIGIN) =>
     logger: createLogger('silent'),
     db,
     queue: unusedQueue,
+    ai: fakeAi,
     limits: { authAttemptsPerMinute },
   });
 const app = buildApp();
