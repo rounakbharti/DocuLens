@@ -42,10 +42,12 @@ export function createDatabase(url: string, logger: Logger) {
 
     /** Finds an unexpired session by the hash of its token. */
     async findSession(sessionId: string) {
-      const { rows } = await db.execute<{ userId: string }>(
-        sql`select user_id as "userId" from auth_get_session(${sessionId})`,
+      const { rows } = await db.execute<{ userId: string; expiresAt: number }>(
+        sql`select user_id as "userId", extract(epoch from expires_at)::float8 * 1000 as "expiresAt"
+              from auth_get_session(${sessionId})`,
       );
-      return rows[0];
+      const session = rows[0];
+      return session && { userId: session.userId, expiresAt: new Date(session.expiresAt) };
     },
 
     close: () => pool.end(),

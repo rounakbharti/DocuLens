@@ -1,11 +1,13 @@
 import { createApp } from './app.js';
 import { loadEnv } from './config/env.js';
+import { createDatabase } from './db/client.js';
 import { createLogger } from './lib/logger.js';
 
 const env = loadEnv();
 const logger = createLogger(env.LOG_LEVEL);
+const db = createDatabase(env.DATABASE_URL, logger);
 
-const server = createApp({ env, logger }).listen(env.PORT, (error) => {
+const server = createApp({ env, logger, db }).listen(env.PORT, (error) => {
   if (error) {
     logger.fatal({ err: error }, 'could not start the api');
     process.exit(1);
@@ -14,7 +16,9 @@ const server = createApp({ env, logger }).listen(env.PORT, (error) => {
 });
 
 function shutdown() {
-  server.close(() => process.exit(0));
+  server.close(() => {
+    void db.close().finally(() => process.exit(0));
+  });
 }
 
 process.on('SIGTERM', shutdown);

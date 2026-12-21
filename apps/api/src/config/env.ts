@@ -2,16 +2,22 @@ import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { z } from 'zod';
 
+const postgresUrl = z.url({ protocol: /^postgres(ql)?$/ });
+
 const envSchema = z.object({
+  DATABASE_URL: postgresUrl,
   PORT: z.coerce.number().int().min(1).max(65535).default(4000),
   LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).default('info'),
+  // Proxies in front of the API, used to find the client's address for rate limiting.
+  // The web app is one, since it forwards /api requests.
+  TRUST_PROXY_HOPS: z.coerce.number().int().min(0).default(1),
   // Browsers send origins without a trailing slash, so normalise to match.
   WEB_ORIGIN: z.url({ protocol: /^https?$/ }).transform((value) => new URL(value).origin),
 });
 
 const migrationEnvSchema = z.object({
-  DATABASE_URL: z.url({ protocol: /^postgres(ql)?$/ }),
-  DATABASE_ADMIN_URL: z.url({ protocol: /^postgres(ql)?$/ }),
+  DATABASE_URL: postgresUrl,
+  DATABASE_ADMIN_URL: postgresUrl,
 });
 
 export type Env = z.infer<typeof envSchema>;

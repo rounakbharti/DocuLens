@@ -32,7 +32,8 @@ export function errorHandler(logger: Logger): ErrorRequestHandler {
       next(err);
       return;
     }
-    const body: ApiError = { error: { code: httpError.code, message: httpError.message } };
+    const { code, message, fields } = httpError;
+    const body: ApiError = { error: { code, message, ...(fields && { fields }) } };
     res.status(httpError.status).json(body);
   };
 }
