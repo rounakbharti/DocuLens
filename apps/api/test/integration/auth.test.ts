@@ -7,6 +7,7 @@ import { createApp } from '../../src/app.js';
 import { hashToken, SESSION_LIFETIME } from '../../src/auth/sessions.js';
 import { sessions, users } from '../../src/db/schema.js';
 import { createLogger } from '../../src/lib/logger.js';
+import { unusedQueue } from '../fixtures/queue.js';
 import { connect } from './helpers.js';
 
 const WEB_ORIGIN = 'http://localhost:3000';
@@ -19,7 +20,8 @@ const buildApp = (authAttemptsPerMinute = 1000, origin = WEB_ORIGIN) =>
     env: { WEB_ORIGIN: origin, TRUST_PROXY_HOPS: 1 },
     logger: createLogger('silent'),
     db,
-    authAttemptsPerMinute,
+    queue: unusedQueue,
+    limits: { authAttemptsPerMinute },
   });
 const app = buildApp();
 

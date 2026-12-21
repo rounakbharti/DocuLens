@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { createApp } from '../../src/app.js';
 import { createDatabase } from '../../src/db/client.js';
 import { createLogger } from '../../src/lib/logger.js';
+import { unusedQueue } from '../fixtures/queue.js';
 
 const WEB_ORIGIN = 'http://localhost:3000';
 
@@ -16,7 +17,7 @@ const logger = createLogger('trace', {
 });
 // Never queried here, and the pool only connects when it is.
 const db = createDatabase('postgresql://localhost/unused', logger);
-const app = createApp({ env: { WEB_ORIGIN, TRUST_PROXY_HOPS: 1 }, logger, db });
+const app = createApp({ env: { WEB_ORIGIN, TRUST_PROXY_HOPS: 1 }, logger, db, queue: unusedQueue });
 
 beforeEach(() => {
   logs = '';

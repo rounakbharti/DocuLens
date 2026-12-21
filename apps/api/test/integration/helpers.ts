@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { inject } from 'vitest';
+import { hashToken } from '../../src/auth/sessions.js';
 import { createDatabase, type Database } from '../../src/db/client.js';
 import * as schema from '../../src/db/schema.js';
 import { createLogger } from '../../src/lib/logger.js';
@@ -15,7 +16,8 @@ export async function seedUser(db: Database) {
   const conversationId = randomUUID();
   const messageId = randomUUID();
   const citationId = randomUUID();
-  const sessionId = randomUUID();
+  const token = randomUUID();
+  const sessionId = hashToken(token);
   const email = `${userId}@example.com`;
 
   await db.withUser(userId, async (tx) => {
@@ -70,7 +72,8 @@ export async function seedUser(db: Database) {
     });
   });
 
-  return { userId, email, sessionId, documentId, versionId, chunkId, messageId };
+  const cookie = `dl_session=${token}`;
+  return { userId, email, cookie, sessionId, documentId, versionId, chunkId, messageId };
 }
 
 export type SeededUser = Awaited<ReturnType<typeof seedUser>>;

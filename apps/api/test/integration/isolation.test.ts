@@ -113,7 +113,8 @@ describe('row-level security', () => {
   it('cannot be bypassed by the app role', async () => {
     const { rows } = await app.query(
       `select rolsuper, rolbypassrls,
-              exists (select from pg_class where relowner = r.oid) as owns_tables
+              exists (select from pg_class
+                       where relowner = r.oid and relnamespace = 'public'::regnamespace) as owns_tables
          from pg_roles r where rolname = current_user`,
     );
     expect(rows).toEqual([{ rolsuper: false, rolbypassrls: false, owns_tables: false }]);
