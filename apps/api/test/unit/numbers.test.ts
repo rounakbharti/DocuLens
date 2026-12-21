@@ -1,0 +1,49 @@
+import { describe, expect, it } from 'vitest';
+import { numbersAreQuoted } from '../../src/rag/numbers.js';
+
+describe('numbersAreQuoted', () => {
+  it.each([
+    ['The rent is $1,250.', 'The monthly rent is 1250 dollars'],
+    ['The rent is 1250 dollars.', 'rent: $1,250.00'],
+    ['Die Miete beträgt 1.250 Euro.', 'The rent is 1,250 euros'],
+    ['The rent is 1 250 euros.', 'The rent is 1\u00a0250 euros'],
+    ['Interest is 3.5%.', 'interest of 3.50 percent'],
+    ['The fee is $35 per key.', 'Lost key | Per key | $35 | On request'],
+    ['Give 90 days of notice.', 'ninety days of written notice'],
+    ['Give ninety days of notice.', 'a notice period of 90 days'],
+    ['It costs 250 dollars.', 'two hundred and fifty dollars'],
+    ['There are 21 days of leave.', 'twenty-one days of leave'],
+    ['It is due on the 1st.', 'due on the first working day'],
+    ['It takes one month.', 'after a month'],
+    ['It ends on 1 March 2025.', 'ends 2025-03-01'],
+    ['It ends on 01.03.2025.', 'ends on March 1, 2025'],
+    ['Quiet hours start at 10 PM.', 'from 22:00 until 07:00'],
+    ['Quiet hours start at 22:00.', 'from 10 pm'],
+    ['The two sides must agree.', 'both parties have to agree'],
+    ['The landlord may refuse.', 'the landlord may refuse'],
+  ])('accepts %j for %j', (sentence, quote) => {
+    expect(numbersAreQuoted(sentence, [quote])).toBe(true);
+  });
+
+  it.each([
+    ['The rent is 1,500 dollars.', 'The monthly rent is 1,250 dollars'],
+    ['The rent is 250 dollars.', 'The monthly rent is 1,250 dollars'],
+    ['The rent is 12.50 dollars.', 'The monthly rent is 1,250 dollars'],
+    ['Interest is 35%.', 'interest of 3.5 percent'],
+    ['The deposit is three months of rent.', 'The deposit equals two months of rent'],
+    ['The deposit is 3 months of rent.', 'The deposit equals two months of rent'],
+    ['It ends on 1 April 2025.', 'ends 2025-03-01'],
+    ['It ends in 2026.', 'ends 2025-03-01'],
+    ['Two months of rent, or $2,500, are due.', 'two months of rent'],
+    ['The rent is 1,250 dollars.', 'The monthly rent is payable by bank transfer'],
+  ])('rejects %j for %j', (sentence, quote) => {
+    expect(numbersAreQuoted(sentence, [quote])).toBe(false);
+  });
+
+  it('looks in all of the quotes', () => {
+    const sentence = 'The key is $35 and parking $120.';
+    expect(numbersAreQuoted(sentence, ['Lost key $35', 'Parking $120'])).toBe(true);
+    expect(numbersAreQuoted(sentence, ['Lost key $35'])).toBe(false);
+    expect(numbersAreQuoted(sentence, [])).toBe(false);
+  });
+});
