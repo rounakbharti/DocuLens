@@ -71,7 +71,7 @@ function VerifiedLabel() {
       <span
         id={id}
         role="tooltip"
-        className="invisible absolute bottom-full left-0 z-10 mb-1 w-64 rounded-lg bg-stone-900 px-3 py-2 text-xs leading-5 text-white group-focus-within:visible group-hover:visible"
+        className="invisible absolute top-full left-0 z-10 mt-1 w-64 rounded-lg bg-stone-900 px-3 py-2 text-xs leading-5 text-white group-focus-within:visible group-hover:visible"
       >
         Every quote was looked up in your document and is really there. Open a source to judge for
         yourself what it means.
