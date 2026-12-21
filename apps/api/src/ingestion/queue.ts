@@ -28,6 +28,11 @@ export interface IngestHandlers {
 export interface IngestQueue {
   /** Queues the job as part of the transaction: if that rolls back, there is no job. */
   enqueue(tx: Tx, job: IngestJob): Promise<void>;
+  /**
+   * Removes all jobs of a version or a user as part of the transaction. One that is running is
+   * told to stop, and can't store anything by then because its version is gone.
+   */
+  cancel(tx: Tx, match: { versionId: string } | { userId: string }): Promise<void>;
   /** Starts working on queued jobs, including those from before a restart. */
   process(handlers: IngestHandlers): Promise<void>;
   stop(): Promise<void>;
@@ -71,6 +76,20 @@ export async function startIngestQueue(
         // New uploads go first, because someone is waiting for them.
         { db: fromDrizzle(tx, sql), priority: reindex ? -1 : 0 },
       );
+    },
+
+    async cancel(tx, match) {
+      const db = fromDrizzle(tx, sql);
+      for (const name of [INGEST_QUEUE, GIVEN_UP_QUEUE]) {
+        const jobs = await boss.findJobs(name, { data: match, db });
+        if (jobs.length > 0) {
+          await boss.deleteJob(
+            name,
+            jobs.map(({ id }) => id),
+            { db },
+          );
+        }
+      }
     },
 
     async process({ ingest, giveUp }) {
