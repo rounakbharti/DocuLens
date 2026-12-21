@@ -1,0 +1,76 @@
+import { ApiError, HealthResponse } from '@doculens/shared';
+import request from 'supertest';
+import { beforeEach, describe, expect, it } from 'vitest';
+import { createApp } from '../src/app.js';
+import { createLogger } from '../src/lib/logger.js';
+
+const WEB_ORIGIN = 'http://localhost:3000';
+
+let logs = '';
+const logger = createLogger('trace', {
+  write: (line: string) => {
+    logs += line;
+  },
+});
+const app = createApp({ env: { WEB_ORIGIN }, logger });
+
+beforeEach(() => {
+  logs = '';
+});
+
+describe('GET /health', () => {
+  it('reports ok', async () => {
+    const res = await request(app).get('/health');
+
+    expect(res.status).toBe(200);
+    expect(HealthResponse.parse(res.body)).toEqual({ status: 'ok' });
+  });
+
+  it('sets security headers and allows the web origin', async () => {
+    const res = await request(app).get('/health');
+
+    expect(res.headers['x-content-type-options']).toBe('nosniff');
+    expect(res.headers['access-control-allow-origin']).toBe(WEB_ORIGIN);
+  });
+});
+
+describe('error handling', () => {
+  it('returns a typed 404 for unknown routes', async () => {
+    const res = await request(app).get('/nope');
+
+    expect(res.status).toBe(404);
+    expect(ApiError.parse(res.body).error.code).toBe('not_found');
+  });
+
+  it('rejects malformed json', async () => {
+    const res = await request(app)
+      .post('/health')
+      .set('Content-Type', 'application/json')
+      .send('{"broken"');
+
+    expect(res.status).toBe(400);
+    expect(ApiError.parse(res.body).error.code).toBe('bad_request');
+  });
+
+  it('rejects oversized bodies', async () => {
+    const res = await request(app)
+      .post('/health')
+      .send({ text: 'a'.repeat(200_000) });
+
+    expect(res.status).toBe(413);
+    expect(ApiError.parse(res.body).error.code).toBe('payload_too_large');
+  });
+});
+
+describe('request logging', () => {
+  it('keeps bodies, query strings and cookies out of the logs', async () => {
+    await request(app)
+      .post('/health?q=secret-query')
+      .set('Content-Type', 'application/json')
+      .set('Cookie', 'sid=secret-cookie')
+      .send('secret-body');
+
+    expect(logs).toContain('"path":"/health"');
+    expect(logs).not.toContain('secret');
+  });
+});
