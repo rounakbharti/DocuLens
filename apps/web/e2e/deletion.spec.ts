@@ -2,7 +2,6 @@ import { expect, test, type Page } from '@playwright/test';
 import { signUp } from './sign-up';
 
 async function upload(page: Page, text: string) {
-  await page.getByRole('link', { name: 'Documents', exact: true }).click();
   await page
     .getByLabel(/Choose files/)
     .setInputFiles({ name: 'Lease.txt', mimeType: 'text/plain', buffer: Buffer.from(text) });
@@ -24,8 +23,9 @@ test('a new version changes the answer, and deleting removes the sources', async
   const log = await askAboutRent(page);
   await expect(log).toContainText('900 dollars');
   await expect(log.getByRole('button', { name: 'Source 1: Lease', exact: true })).toBeVisible();
-  const oldAnswer = page.url();
 
+  const documents = page.getByRole('link', { name: 'Documents', exact: true });
+  await documents.click();
   await upload(page, 'The monthly rent is 950 dollars.');
   await page.getByRole('button', { name: 'Add as new version' }).click();
   await expect(row).toContainText('Version 2');
@@ -36,9 +36,13 @@ test('a new version changes the answer, and deleting removes the sources', async
   await log.getByRole('button', { name: 'Source 1: Lease v2' }).click();
   await expect(page.getByRole('dialog', { name: 'Lease' })).toContainText('Version 2');
   await page.getByRole('button', { name: 'Close' }).click();
-  const newAnswer = page.url();
 
-  await page.getByRole('link', { name: 'Documents', exact: true }).click();
+  // The newest conversation comes first. Both are named after the same question.
+  const conversations = page
+    .getByRole('navigation', { name: 'Conversations' })
+    .getByRole('link', { name: 'What is the monthly rent?' });
+
+  await documents.click();
   await row.getByRole('button', { name: 'Lease', exact: true }).click();
   const versions = page.getByRole('list', { name: 'Versions' }).getByRole('listitem');
   await expect(versions).toHaveText([/Version 2.*Used for answers/, /Version 1.*Replaced/]);
@@ -47,20 +51,26 @@ test('a new version changes the answer, and deleting removes the sources', async
   await expect(versions).toHaveCount(1);
   await expect(page.getByRole('button', { name: 'Delete old versions' })).toBeHidden();
 
-  await page.goto(oldAnswer);
+  await page.getByRole('button', { name: 'Close' }).click();
+  await page.getByRole('link', { name: 'Chat', exact: true }).click();
+  await conversations.last().click();
   await log.getByRole('button', { name: 'Source 1: deleted' }).click();
-  await expect(page.getByRole('dialog', { name: 'Lease' })).toContainText('version');
-  await page.goto(newAnswer);
+  await expect(page.getByRole('dialog', { name: 'Lease' })).toContainText(
+    'The version that this quote came from was deleted',
+  );
+  await page.getByRole('button', { name: 'Close' }).click();
+  await conversations.first().click();
   await expect(log.getByRole('button', { name: 'Source 1: Lease v2' })).toBeVisible();
 
-  await page.getByRole('link', { name: 'Documents', exact: true }).click();
+  await documents.click();
   await page.getByRole('button', { name: 'Actions for Lease' }).click();
   await page.getByRole('button', { name: 'Delete', exact: true }).click();
   await expect(page.getByRole('checkbox', { name: /Also delete conversations/ })).not.toBeChecked();
   await page.getByRole('button', { name: 'Delete permanently' }).click();
   await expect(page.getByText('Lease was deleted.')).toBeVisible();
 
-  await page.goto(newAnswer);
+  await page.getByRole('link', { name: 'Chat', exact: true }).click();
+  await conversations.first().click();
   const source = log.getByRole('button', { name: 'Source 1: deleted' });
   await expect(source).toHaveText('Source deleted');
   await source.click();

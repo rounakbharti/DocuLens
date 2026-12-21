@@ -8,4 +8,6 @@ export async function signUp(page: Page) {
   await page.getByLabel('Password', { exact: true }).fill('correct horse battery');
   await page.getByRole('button', { name: 'Create account' }).click();
   await expect(page).toHaveURL('/app');
+  // From here on the page reacts to what the test does.
+  await expect(page.getByLabel(/Choose files/)).toBeEnabled();
 }
