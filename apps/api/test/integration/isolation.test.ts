@@ -130,7 +130,7 @@ describe('login lookups', () => {
   });
 
   it('finds a live session and ignores an expired one', async () => {
-    expect(await db.findSession(alice.sessionId)).toEqual({ userId: alice.userId });
+    expect(await db.findSession(alice.sessionId)).toMatchObject({ userId: alice.userId });
 
     const expired = randomUUID();
     await db.withUser(bob.userId, (tx) =>

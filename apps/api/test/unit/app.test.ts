@@ -1,7 +1,9 @@
 import { ApiError, HealthResponse } from '@doculens/shared';
+import { DrizzleQueryError } from 'drizzle-orm';
 import request from 'supertest';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { createApp } from '../../src/app.js';
+import { createDatabase } from '../../src/db/client.js';
 import { createLogger } from '../../src/lib/logger.js';
 
 const WEB_ORIGIN = 'http://localhost:3000';
@@ -12,7 +14,9 @@ const logger = createLogger('trace', {
     logs += line;
   },
 });
-const app = createApp({ env: { WEB_ORIGIN }, logger });
+// Never queried here, and the pool only connects when it is.
+const db = createDatabase('postgresql://localhost/unused', logger);
+const app = createApp({ env: { WEB_ORIGIN, TRUST_PROXY_HOPS: 1 }, logger, db });
 
 beforeEach(() => {
   logs = '';
@@ -45,6 +49,7 @@ describe('error handling', () => {
   it('rejects malformed json', async () => {
     const res = await request(app)
       .post('/health')
+      .set('Origin', WEB_ORIGIN)
       .set('Content-Type', 'application/json')
       .send('{"broken"');
 
@@ -55,6 +60,7 @@ describe('error handling', () => {
   it('rejects oversized bodies', async () => {
     const res = await request(app)
       .post('/health')
+      .set('Origin', WEB_ORIGIN)
       .send({ text: 'a'.repeat(200_000) });
 
     expect(res.status).toBe(413);
@@ -66,11 +72,21 @@ describe('request logging', () => {
   it('keeps bodies, query strings and cookies out of the logs', async () => {
     await request(app)
       .post('/health?q=secret-query')
+      .set('Origin', WEB_ORIGIN)
       .set('Content-Type', 'application/json')
       .set('Cookie', 'sid=secret-cookie')
       .send('secret-body');
 
     expect(logs).toContain('"path":"/health"');
+    expect(logs).not.toContain('secret');
+  });
+
+  it('keeps query parameters out of logged database errors', () => {
+    const err = new DrizzleQueryError('select $1', ['secret-param'], new Error('timed out'));
+    logger.error({ err }, 'failed');
+
+    expect(logs).toContain('timed out');
+    expect(logs).toContain('select $1');
     expect(logs).not.toContain('secret');
   });
 });
