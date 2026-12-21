@@ -4,13 +4,13 @@
 
 DocuLens lets you upload your own documents (PDF, DOCX, TXT and Markdown) and ask questions about them in plain language. Each answer cites the page and passage it came from, and when the documents don't contain an answer, DocuLens says so instead of guessing.
 
-> In active development. Accounts, the document library and document processing are in place; chat is being built next.
+> In active development. Accounts, the document library, document processing and chat with citations are in place.
 
 ## Tech stack
 
-- **Web:** Next.js, React, Tailwind CSS
+- **Web:** Next.js, React, Tailwind CSS, react-markdown
 - **API:** Express 5, Zod, Multer, pdf.js, Mammoth, Pino
-- **AI:** Voyage AI for embeddings, Google Gemini for summaries
+- **AI:** Voyage AI for embeddings and reranking, Google Gemini for answers and summaries
 - **Database:** Postgres with pgvector, Drizzle ORM, pg-boss for background jobs
 - **Tooling:** TypeScript, pnpm workspaces, Turborepo, Vitest, Testcontainers, Playwright, ESLint, Prettier
 
@@ -48,6 +48,21 @@ A background worker turns each upload into passages that can be searched and cit
 Failed jobs are tried again three times, also when the process was killed. After that the document shows an error and can be retried. If only the summary fails, the document is still usable. Scanned PDFs without text are not supported yet.
 
 Requests to Voyage are paced to stay within the account's rate limit. Without a payment method that is 3 requests and 10,000 tokens a minute, or roughly 15 pages a minute. For accounts with higher limits, raise `VOYAGE_REQUESTS_PER_MINUTE` and `VOYAGE_TOKENS_PER_MINUTE`.
+
+## Chat
+
+Each question goes through the same steps:
+
+1. **Search.** Passages are found by meaning (pgvector) and by words (Postgres full-text search), and the two rankings are combined with reciprocal rank fusion. Only the current version of each document is searched, and the search can be limited to chosen documents.
+2. **Rerank.** Voyage reranks the best 30 passages. Up to eight go to the model, with at most four from one document if others match too.
+3. **Answer.** Gemini answers in sentences, each with a word-for-word quote from a passage. Passages are marked as untrusted text, and the model is told not to follow instructions in them.
+4. **Check.** The API looks up every quote in its passage before the sentence is shown. A sentence without a real quote is left out. If none are left, DocuLens says that it couldn't find an answer.
+
+The check proves that a quote is in the document. It does not prove that the sentence draws the right conclusion from it, which is why a click on a citation opens the passage with the quote highlighted.
+
+Answers are streamed as server-sent events. Closing the page or pressing Stop ends the request to the model and keeps what was written so far. The last three answered questions of a conversation are passed along, so follow-up questions work.
+
+Each user can ask 10 questions a minute and 200 a day. When Voyage's rate limit is used up, a question is answered without reranking, or from the word search alone, instead of waiting. On an account without a payment method, expect about one reranked question a minute. If the main Gemini model is overloaded or slow, `gemini-3.5-flash-lite` takes over.
 
 ## Data isolation
 
