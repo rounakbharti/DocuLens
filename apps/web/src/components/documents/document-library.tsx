@@ -2,8 +2,10 @@
 
 import type { DocumentSummary } from '@doculens/shared';
 import { useRef, useState } from 'react';
+import { apiRequest, errorMessage } from '@/lib/api';
 import { ConflictDialog } from './conflict-dialog';
 import { DeleteDialog } from './delete-dialog';
+import { DetailsDialog } from './details-dialog';
 import { DocumentRow } from './document-row';
 import { UploadList } from './upload-list';
 import { acceptedTypes, UploadZone } from './upload-zone';
@@ -13,6 +15,7 @@ import { useUploads } from './use-uploads';
 export function DocumentLibrary({ initial }: { initial: DocumentSummary[] }) {
   const [announcement, setAnnouncement] = useState('');
   const [deleting, setDeleting] = useState<DocumentSummary>();
+  const [openId, setOpenId] = useState<string>();
   const versionInput = useRef<HTMLInputElement>(null);
   const versionOf = useRef<string>(undefined);
 
@@ -29,6 +32,12 @@ export function DocumentLibrary({ initial }: { initial: DocumentSummary[] }) {
     announceChange(`${file.name} was uploaded.`),
   );
 
+  async function retry({ id, title, latestVersion }: DocumentSummary) {
+    await apiRequest('POST', `/documents/${id}/versions/${latestVersion.id}/retry`);
+    await announceChange(`${title} will be read again.`);
+  }
+
+  const open = documents.find((document) => document.id === openId);
   const undecided = uploads.find((upload) => upload.state.step === 'conflict');
 
   return (
@@ -55,6 +64,10 @@ export function DocumentLibrary({ initial }: { initial: DocumentSummary[] }) {
             <DocumentRow
               key={document.id}
               document={document}
+              onOpen={() => setOpenId(document.id)}
+              onRetry={() =>
+                void retry(document).catch((err) => setAnnouncement(errorMessage(err)))
+              }
               onNewVersion={() => {
                 versionOf.current = document.id;
                 versionInput.current?.click();
@@ -87,6 +100,14 @@ export function DocumentLibrary({ initial }: { initial: DocumentSummary[] }) {
             add([undecided.file], options);
           }}
           onCancel={() => dismiss(undecided.id)}
+        />
+      )}
+      {open && !undecided && (
+        <DetailsDialog
+          key={open.id}
+          document={open}
+          onRetry={() => retry(open)}
+          onClose={() => setOpenId(undefined)}
         />
       )}
       {deleting && !undecided && (

@@ -25,7 +25,14 @@ test('upload a document, add a version and delete it', async ({ page }) => {
   const row = page.getByRole('list', { name: 'Your documents' }).getByRole('listitem').first();
   await expect(row).toContainText('Lease');
   await expect(row).toContainText('Version 1 · 1 page');
-  await expect(row).toContainText('Queued');
+  await expect(row).toContainText('Ready');
+
+  await page.getByRole('button', { name: 'Lease', exact: true }).click();
+  const details = page.getByRole('dialog', { name: 'Lease' });
+  await expect(details).toContainText('Used for answersVersion 1');
+  await expect(details).toContainText('Passages1');
+  await expect(details.getByRole('heading', { name: 'Summary' })).toBeVisible();
+  await details.getByRole('button', { name: 'Close' }).click();
 
   await picker.setInputFiles(pdf('Lease.pdf', 'first'));
   await page.getByRole('dialog', { name: 'You already have this file' }).press('Escape');
@@ -33,6 +40,7 @@ test('upload a document, add a version and delete it', async ({ page }) => {
   await picker.setInputFiles(pdf('Lease.pdf', 'second'));
   await page.getByRole('button', { name: 'Add as new version' }).click();
   await expect(row).toContainText('Version 2');
+  await expect(row).toContainText('Ready');
 
   const menu = page.getByRole('button', { name: 'Actions for Lease' });
   await menu.click();
@@ -45,6 +53,19 @@ test('upload a document, add a version and delete it', async ({ page }) => {
   await page.getByRole('button', { name: 'Delete permanently' }).click();
   await expect(page.getByText('Lease was deleted.')).toBeVisible();
   await expect(page.getByText('Nothing here yet')).toBeVisible();
+});
+
+test('a document that cannot be processed says why and can be retried', async ({ page }) => {
+  await signUp(page);
+  await page.getByLabel(/Choose files/).setInputFiles(pdf('Scan.pdf', ''));
+  const row = page.getByRole('list', { name: 'Your documents' }).getByRole('listitem').first();
+  await expect(row).toContainText('Failed');
+  await expect(row).toContainText('It may be a scan');
+
+  await page.getByRole('button', { name: 'Actions for Scan' }).click();
+  await page.getByRole('button', { name: 'Try again' }).click();
+  await expect(page.getByText('Scan will be read again.')).toBeVisible();
+  await expect(row).toContainText('Failed');
 });
 
 test('files that cannot be read are refused with a reason', async ({ page }) => {

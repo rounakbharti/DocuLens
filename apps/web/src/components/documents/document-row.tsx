@@ -28,11 +28,19 @@ function StatusBadge({ status, progress }: Pick<DocumentVersion, 'status' | 'pro
 
 interface DocumentRowProps {
   document: DocumentSummary;
+  onOpen: () => void;
+  onRetry: () => void;
   onNewVersion: () => void;
   onDelete: () => void;
 }
 
-export function DocumentRow({ document, onNewVersion, onDelete }: DocumentRowProps) {
+export function DocumentRow({
+  document,
+  onOpen,
+  onRetry,
+  onNewVersion,
+  onDelete,
+}: DocumentRowProps) {
   // The server doesn't know the visitor's time zone, so the date only appears in the browser.
   const hydrated = useHydrated();
   const { latestVersion: version, activeVersion } = document;
@@ -55,7 +63,15 @@ export function DocumentRow({ document, onNewVersion, onDelete }: DocumentRowPro
       </span>
       <div className="flex min-w-0 flex-1 flex-col gap-2 sm:flex-row sm:items-center sm:gap-4">
         <div className="min-w-0 sm:flex-1">
-          <h2 className="truncate font-medium">{document.title}</h2>
+          <h2 className="truncate font-medium">
+            <button
+              type="button"
+              onClick={onOpen}
+              className="max-w-full truncate underline-offset-4 hover:underline"
+            >
+              {document.title}
+            </button>
+          </h2>
           <p className="mt-0.5 text-sm text-stone-500">{details.join(' · ')}</p>
           {version.status === 'failed' && version.error && (
             <p className="mt-1 text-sm text-red-700">{version.error}</p>
@@ -71,6 +87,8 @@ export function DocumentRow({ document, onNewVersion, onDelete }: DocumentRowPro
       <Menu
         label={`Actions for ${document.title}`}
         items={[
+          { label: 'Details', onSelect: onOpen },
+          ...(version.status === 'failed' ? [{ label: 'Try again', onSelect: onRetry }] : []),
           {
             label: 'Open original',
             href: `/api/documents/${document.id}/versions/${version.id}/file`,

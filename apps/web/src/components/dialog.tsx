@@ -9,10 +9,17 @@ interface DialogProps {
   actions: ReactNode;
   /** Called when the dialog is dismissed with the Escape key. */
   onClose: () => void;
+  /** Fills the right side of the window, for longer content. */
+  side?: boolean;
 }
 
+const placement = {
+  center: 'm-auto max-w-md rounded-xl max-sm:max-w-[calc(100vw-2rem)]',
+  side: 'mr-0 ml-auto h-dvh max-h-none max-w-lg max-sm:max-w-none',
+};
+
 /** A modal that is open for as long as it is rendered. */
-export function Dialog({ title, children, actions, onClose }: DialogProps) {
+export function Dialog({ title, children, actions, onClose, side }: DialogProps) {
   const dialog = useRef<HTMLDialogElement>(null);
   const opener = useRef<Element>(null);
   const titleId = useId();
@@ -30,7 +37,7 @@ export function Dialog({ title, children, actions, onClose }: DialogProps) {
       ref={dialog}
       aria-labelledby={titleId}
       onClose={onClose}
-      className="m-auto w-full max-w-md rounded-xl p-6 text-stone-900 shadow-xl backdrop:bg-stone-900/40 max-sm:max-w-[calc(100vw-2rem)]"
+      className={`w-full p-6 text-stone-900 shadow-xl backdrop:bg-stone-900/40 ${placement[side ? 'side' : 'center']}`}
     >
       <h2 id={titleId} className="text-lg font-semibold tracking-tight break-words">
         {title}
