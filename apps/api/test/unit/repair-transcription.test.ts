@@ -43,6 +43,13 @@ describe('repairTranscription', () => {
     expect(repairTranscription(text)).toBe(text);
   });
 
+  it('adds the line below the header when it was left out', () => {
+    expect(
+      repairTranscription('Text\n\n| | 2023 | 2023 |\n| Region | Women | Men |\n| North | 1 | 2 |'),
+    ).toBe('Text\n\n| Region | 2023 Women | 2023 Men |\n| --- | --- | --- |\n| North | 1 | 2 |');
+    expect(repairTranscription('| Only one row |')).toBe('| Only one row |');
+  });
+
   it('removes line breaks in cells and uses the heading levels of the PDF', () => {
     expect(repairTranscription('# Fees\n\n| A<br>(b) | c |', [], '## Fees\n\ntext')).toBe(
       '## Fees\n\n| A (b) | c |',
