@@ -33,6 +33,17 @@ interface Block {
   path: string[];
 }
 
+/** Such as "Table 3: Population by region". */
+const CAPTION =
+  /^(?:\*\*|_)?(?:table|tab\.|schedule|exhibit|appendix|figure)\s+[\w.-]+|:(?:\*\*|_)?$/i;
+const MAX_CAPTION_LENGTH = 200;
+
+function captionOf(block: Block | undefined): string | undefined {
+  if (block?.kind !== 'text' || block.text.length > MAX_CAPTION_LENGTH) return undefined;
+  if (block.text.includes('\n') || !CAPTION.test(block.text)) return undefined;
+  return block.text.replace(/\*\*|__/g, '').replace(/:$/, '');
+}
+
 const TABLE_ROW = /^\s*\|/;
 const TABLE_SEPARATOR = /^\s*\|(\s*:?-+:?\s*\|)+\s*$/;
 
@@ -195,13 +206,16 @@ export function chunkDocument(pages: Page[]): Chunk[] {
     repeated = 0;
   };
 
-  for (const block of parseBlocks(pages)) {
+  const blocks = parseBlocks(pages);
+  for (const [i, block] of blocks.entries()) {
     if (block.kind === 'table') {
+      const caption = captionOf(blocks[i - 1]);
+      const table = caption ? { ...block, path: [...block.path, caption] } : block;
       // A heading directly above the table is already in the table's section path.
       if (current.some(({ kind }) => kind !== 'heading')) flush();
       current = [];
       repeated = 0;
-      for (const part of splitTable(block.text)) add([block], part, 'table');
+      for (const part of splitTable(block.text)) add([table], part, 'table');
       continue;
     }
 

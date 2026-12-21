@@ -106,6 +106,14 @@ describe('chunkDocument', () => {
     expect(chunks[2]?.text).toBe('After the table.');
   });
 
+  it('files a table under its caption', () => {
+    const table = '| Item | Fee |\n| --- | --- |\n| Late | $50 |';
+    const paths = chunk(
+      `## Fees\n\n**Table 2: Late fees**\n\n${table}\n\nAn ordinary sentence.\n\n${table}`,
+    ).flatMap(({ kind, sectionPath }) => (kind === 'table' ? sectionPath : []));
+    expect(paths).toEqual(['Fees > Table 2: Late fees', 'Fees']);
+  });
+
   it('splits a long table between rows and repeats its header', () => {
     const head = '| Item | Description | Fee |\n| --- | --- | --- |';
     const rows = Array.from({ length: 200 }, (_, i) => `| Item ${i} | ${sentence(i)} | $${i} |`);
