@@ -37,7 +37,9 @@ interface ChatProps {
 export function Chat({ conversation, documents }: ChatProps) {
   const { messages, pending, failure, ask, stop } = useChat(conversation);
   const [question, setQuestion] = useState('');
-  const [openCitation, setOpenCitation] = useState<Citation>();
+  const [openCitation, setOpenCitation] = useState<{ citation: Citation; related: boolean }>();
+  const showCitation = (citation: Citation, related = false) =>
+    setOpenCitation({ citation, related });
   const list = useRef<HTMLDivElement>(null);
   const followsAnswer = useRef(true);
 
@@ -136,7 +138,7 @@ export function Chat({ conversation, documents }: ChatProps) {
                     content={content}
                     citations={citations}
                     status={status}
-                    onOpenCitation={setOpenCitation}
+                    onOpenCitation={showCitation}
                   />
                 </div>
               ),
@@ -149,7 +151,7 @@ export function Chat({ conversation, documents }: ChatProps) {
                     <Answer
                       content={pending.content}
                       citations={pending.citations}
-                      onOpenCitation={setOpenCitation}
+                      onOpenCitation={showCitation}
                     />
                   </div>
                 )}
@@ -198,7 +200,7 @@ export function Chat({ conversation, documents }: ChatProps) {
       </form>
 
       {openCitation && (
-        <CitationPanel citation={openCitation} onClose={() => setOpenCitation(undefined)} />
+        <CitationPanel {...openCitation} onClose={() => setOpenCitation(undefined)} />
       )}
     </div>
   );

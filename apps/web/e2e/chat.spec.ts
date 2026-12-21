@@ -27,6 +27,7 @@ test('ask a question, check its source and stop a long answer', async ({ page })
     'How large is the security deposit?',
   );
 
+  await expect(log.getByRole('button', { name: 'Verified quotes' })).toBeVisible();
   await log.getByRole('button', { name: 'Source 1: Lease, page 2' }).click();
   const source = page.getByRole('dialog', { name: 'Lease' });
   await expect(source.locator('mark')).toHaveText(
@@ -41,6 +42,10 @@ test('ask a question, check its source and stop a long answer', async ({ page })
   await input.fill('Who won the football match?');
   await input.press('Enter');
   await expect(log).toContainText('I couldn’t find this in your documents.');
+  await log.getByText('Closest passages I found').click();
+  await log.getByRole('button', { name: /^Lease, page 1/ }).click();
+  await expect(source).toContainText('This passage doesn’t answer your question.');
+  await source.getByRole('button', { name: 'Close' }).click();
 
   // Stopping has to reach the API through the web server, or it would go on writing.
   await input.fill('Tell me everything about the monthly rent');
@@ -69,4 +74,27 @@ test('rename and delete a conversation', async ({ page }) => {
   await page.getByRole('button', { name: 'Delete permanently' }).click();
   await expect(conversations.getByRole('link', { name: 'First try' })).toBeHidden();
   await expect(page).toHaveURL('/app/chat');
+});
+
+test('markup in a document is not brought to life in an answer', async ({ page }) => {
+  const requests: string[] = [];
+  page.on('request', (request) => requests.push(request.url()));
+  await signUp(page);
+  await page.getByLabel(/Choose files/).setInputFiles({
+    name: 'Policy.txt',
+    mimeType: 'text/plain',
+    buffer: Buffer.from(
+      'The parking policy ![pixel](https://tracker.test/a.png) <img src="https://tracker.test/b.png"> has a [link](https://tracker.test/c).',
+    ),
+  });
+  await expect(page.getByRole('list', { name: 'Your documents' })).toContainText('Ready');
+  await page.getByRole('link', { name: 'Chat', exact: true }).click();
+  await page.getByRole('textbox', { name: 'Your question' }).fill('What is the parking policy?');
+  await page.getByRole('button', { name: 'Ask' }).click();
+
+  const log = page.getByRole('log');
+  await expect(log.getByRole('button', { name: 'Verified quotes' })).toBeVisible();
+  await expect(log.getByRole('link', { name: 'link' })).toHaveAttribute('rel', /noopener/);
+  await expect(log.locator('img')).toHaveCount(0);
+  expect(requests.filter((url) => url.includes('tracker.test'))).toEqual([]);
 });

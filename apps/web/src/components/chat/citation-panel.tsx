@@ -29,11 +29,13 @@ function highlight(passage: string, quote: string): ReactNode[] {
 
 interface CitationPanelProps {
   citation: Citation;
+  /** Set for a passage that came close but holds no answer. */
+  related: boolean;
   onClose: () => void;
 }
 
 /** Shows where a part of an answer comes from. */
-export function CitationPanel({ citation, onClose }: CitationPanelProps) {
+export function CitationPanel({ citation, related, onClose }: CitationPanelProps) {
   const { documentId, documentTitle, versionId, versionNo, page, quote, section, passage } =
     citation;
   const details = [
@@ -65,12 +67,13 @@ export function CitationPanel({ citation, onClose }: CitationPanelProps) {
         </>
       }
     >
+      {related && <p className="mb-2 font-medium">This passage doesn’t answer your question.</p>}
       {details.length > 0 && <p>{details.join(' · ')}</p>}
       {quote === null ? (
         <p className="mt-4">This document was deleted, so the quote is no longer available.</p>
       ) : (
         <blockquote className="mt-4 rounded-lg border border-stone-200 bg-stone-50 px-4 py-3 leading-7 whitespace-pre-wrap text-stone-800">
-          {highlight(passage ?? quote, quote)}
+          {related ? (passage ?? quote) : highlight(passage ?? quote, quote)}
         </blockquote>
       )}
       {quote !== null && passage === null && (
