@@ -10,7 +10,7 @@ DocuLens lets you upload your own documents (PDF, DOCX, TXT and Markdown) and as
 
 - **Web:** Next.js, React, Tailwind CSS, react-markdown
 - **API:** Express 5, Zod, Multer, pdf.js, Mammoth, Pino
-- **AI:** Voyage AI for embeddings and reranking, Google Gemini for answers and summaries
+- **AI:** Voyage AI for embeddings and reranking, Google Gemini for answers, summaries and scanned pages
 - **Database:** Postgres with pgvector, Drizzle ORM, pg-boss for background jobs
 - **Tooling:** TypeScript, pnpm workspaces, Turborepo, Vitest, Testcontainers, Playwright, ESLint, Prettier
 
@@ -40,12 +40,16 @@ PDF, DOCX, TXT and Markdown files up to 20 MB and 500 pages are accepted. The AP
 
 A background worker turns each upload into passages that can be searched and cited:
 
-1. **Extract.** Text comes out as Markdown. For PDFs, lines, paragraphs, columns, headings and simple tables are worked out from the position and size of the text, and repeated headers and footers are removed. Every page keeps its number.
-2. **Split.** Passages of about 600 tokens follow the headings and overlap slightly. Tables stay whole, and long ones are split between rows with the header repeated.
-3. **Embed.** Voyage embeds each passage together with the document's title and section, so a passage makes sense without the text around it.
-4. **Activate.** The new passages replace those of the previous version in one transaction. Until then, and if anything fails, the previous version stays in use.
+1. **Extract.** Text comes out as Markdown. For PDFs, lines, paragraphs, columns, headings and regular tables are worked out from the position and size of the text, and repeated headers and footers are removed. Every page keeps its number.
+2. **Look.** Gemini transcribes the pages where that isn't enough: scans, and tables with merged, empty or wrapped cells. If the PDF also has text for such a page, at least 90% of its numbers and 80% of its longer words have to be in the transcription, or the text is used instead. Up to 60 pages of a document are read this way, five in a request. The details of a document say which pages were read from an image or may have mistakes.
+3. **Split.** Passages of about 600 tokens follow the headings and overlap slightly. Tables stay whole and are filed under their caption. Long ones are split between rows, and the header is repeated there and on every page that the table runs over.
+4. **Summarise.** The smaller Gemini model describes the document and suggests questions, from its beginning and its headings.
+5. **Embed.** Voyage embeds each passage together with the document's title, the section and the first sentence of the summary, so a passage makes sense without the text around it.
+6. **Activate.** The new passages replace those of the previous version in one transaction. Until then, and if anything fails, the previous version stays in use.
 
-Failed jobs are tried again three times, also when the process was killed. After that the document shows an error and can be retried. If only the summary fails, the document is still usable. Scanned PDFs without text are not supported yet.
+Failed jobs are tried again three times, also when the process was killed. After that the document shows an error and can be retried. If only the summary fails, the document is still usable. For a scan there is no text to compare with, so check important numbers in the original.
+
+After a change to these steps, `pnpm reindex --user <email>` or `pnpm reindex --all` processes documents again while the API is running. They stay searchable in the meantime, new uploads go first, and earlier answers stay linked to their passages.
 
 Requests to Voyage are paced to stay within the account's rate limit. Without a payment method that is 3 requests and 10,000 tokens a minute, or roughly 15 pages a minute. For accounts with higher limits, raise `VOYAGE_REQUESTS_PER_MINUTE` and `VOYAGE_TOKENS_PER_MINUTE`.
 
@@ -87,6 +91,7 @@ Every table is protected by Postgres row-level security. The API connects as `do
 | `pnpm db:up`       | Start Postgres in Docker               |
 | `pnpm db:migrate`  | Apply database migrations              |
 | `pnpm db:generate` | Create a migration from schema changes |
+| `pnpm reindex`     | Process documents again                |
 | `pnpm db:studio`   | Browse the database                    |
 | `pnpm lint`        | Lint every package                     |
 | `pnpm typecheck`   | Type-check every package               |
