@@ -8,6 +8,8 @@ export interface Limits {
   uploadsPerMinute: number;
   fileBytes: number;
   pagesPerDocument: number;
+  /** Extracted text, for formats where pages can't be counted. */
+  charactersPerDocument: number;
   documentsPerUser: number;
   /** Counts every stored version. */
   storageBytesPerUser: number;
@@ -18,6 +20,7 @@ export const defaultLimits: Limits = {
   uploadsPerMinute: 20,
   fileBytes: MAX_FILE_BYTES,
   pagesPerDocument: 500,
+  charactersPerDocument: 2_000_000,
   documentsPerUser: 50,
   storageBytesPerUser: 200 * MB,
 };

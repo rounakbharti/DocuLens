@@ -10,6 +10,7 @@ import {
   getDocument,
   getFile,
   listDocuments,
+  retryVersion,
   saveUpload,
 } from '../documents/store.js';
 import type { IngestQueue } from '../ingestion/queue.js';
@@ -115,6 +116,20 @@ export function documentsRouter({ db, cookie, queue, limits }: DocumentsDeps): R
     res.set({ 'Content-Type': type, 'Content-Disposition': inlineDisposition(file.filename) });
     res.send(file.data);
   });
+
+  router.post(
+    '/:id/versions/:versionId/retry',
+    rateLimitBy(limits.uploadsPerMinute, currentUserId),
+    async (req, res) => {
+      const id = parseId(req.params.id);
+      const versionId = parseId(req.params.versionId);
+      const userId = currentUserId(req);
+      const body: DocumentDetail = await db.withUser(userId, (tx) =>
+        retryVersion(tx, queue, userId, id, versionId),
+      );
+      res.json(body);
+    },
+  );
 
   router.delete('/:id', async (req, res) => {
     const id = parseId(req.params.id);

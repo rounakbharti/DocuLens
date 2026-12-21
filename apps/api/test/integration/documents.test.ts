@@ -321,3 +321,38 @@ describe('limits', () => {
     await uploaded('b.txt', 'b', {}, { target, as: await signUp() });
   });
 });
+
+describe('POST /documents/:id/versions/:versionId/retry', () => {
+  const retry = (documentId: string, versionId: string, as = cookie) =>
+    request(app)
+      .post(`/documents/${documentId}/versions/${versionId}/retry`)
+      .set('Origin', WEB_ORIGIN)
+      .set('Cookie', as);
+
+  it('queues a failed version again, once', async () => {
+    const { id, latestVersion } = await uploaded('notes.txt', 'Some notes.');
+    expectError(await retry(id, latestVersion.id), 409, 'not_failed');
+
+    await admin.query(`update document_versions set status = 'failed', error = 'x' where id = $1`, [
+      latestVersion.id,
+    ]);
+    const res = await retry(id, latestVersion.id);
+    expect(res.status).toBe(200);
+    expect(DocumentDetail.parse(res.body).latestVersion).toMatchObject({
+      status: 'queued',
+      error: null,
+    });
+    const { rows } = await admin.query(`select 1 from pgboss.job where data->>'versionId' = $1`, [
+      latestVersion.id,
+    ]);
+    expect(rows).toHaveLength(2);
+    expectError(await retry(id, latestVersion.id), 409, 'not_failed');
+  });
+
+  it('does not find versions of other users or documents', async () => {
+    const { id, latestVersion } = await uploaded('notes.txt', 'Some notes.');
+    const other = await uploaded('other.txt', 'Other notes.');
+    expectError(await retry(other.id, latestVersion.id), 404, 'not_found');
+    expectError(await retry(id, latestVersion.id, await signUp()), 404, 'not_found');
+  });
+});

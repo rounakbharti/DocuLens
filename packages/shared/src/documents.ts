@@ -44,7 +44,14 @@ export const DocumentSummary = z.object({
 });
 
 /** Versions are listed newest first. */
-export const DocumentDetail = DocumentSummary.extend({ versions: z.array(DocumentVersion) });
+export const DocumentDetail = DocumentSummary.extend({
+  versions: z.array(DocumentVersion),
+  /** How many passages the active version was split into. */
+  chunkCount: z.number().int(),
+  /** Describes the active version. Null if it could not be summarised. */
+  summary: z.string().nullable(),
+  keyTopics: z.array(z.string()),
+});
 
 export const DocumentList = z.object({ documents: z.array(DocumentSummary) });
 

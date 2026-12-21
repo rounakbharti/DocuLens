@@ -1,9 +1,9 @@
 import { createHash } from 'node:crypto';
 import type { DocumentDetail, DocumentSummary, DocumentVersion } from '@doculens/shared';
-import { count, desc, eq, getTableColumns, max, or, sql, sum } from 'drizzle-orm';
+import { and, count, desc, eq, getTableColumns, max, or, sql, sum } from 'drizzle-orm';
 import type { Limits } from '../config/limits.js';
 import type { Tx } from '../db/client.js';
-import { citations, documents, documentVersions, fileBlobs, users } from '../db/schema.js';
+import { chunks, citations, documents, documentVersions, fileBlobs, users } from '../db/schema.js';
 import type { IngestQueue } from '../ingestion/queue.js';
 import { HttpError } from '../lib/http-error.js';
 import type { InspectedFile } from './inspect-file.js';
@@ -37,7 +37,7 @@ function toVersion({ documentId: _, ...version }: VersionRow): DocumentVersion {
 }
 
 /** Expects the document's versions newest first. */
-function toDetail(document: DocumentRow, rows: VersionRow[]): DocumentDetail {
+function toSummary(document: DocumentRow, rows: VersionRow[]) {
   const versions = rows.map(toVersion);
   const [latestVersion] = versions;
   if (!latestVersion) throw new Error(`Document ${document.id} has no versions`);
@@ -49,7 +49,7 @@ function toDetail(document: DocumentRow, rows: VersionRow[]): DocumentDetail {
     activeVersion: versions.find((version) => version.id === document.activeVersionId) ?? null,
     latestVersion,
     versions,
-  };
+  } satisfies DocumentSummary & { versions: DocumentVersion[] };
 }
 
 export async function listDocuments(tx: Tx): Promise<DocumentSummary[]> {
@@ -67,7 +67,7 @@ export async function listDocuments(tx: Tx): Promise<DocumentSummary[]> {
     grouped.set(document.id, group);
   }
   return [...grouped.values()].map(({ document, versions }) => {
-    const { versions: _, ...summary } = toDetail(document, versions);
+    const { versions: _, ...summary } = toSummary(document, versions);
     return summary;
   });
 }
@@ -81,10 +81,23 @@ export async function getDocument(tx: Tx, documentId: string): Promise<DocumentD
     .orderBy(desc(documentVersions.versionNo));
   const [first] = rows;
   if (!first) throw notFound();
-  return toDetail(
-    first.document,
-    rows.map((row) => row.version),
-  );
+  const [active] = await tx
+    .select({
+      summary: documentVersions.summary,
+      keyTopics: documentVersions.keyTopics,
+      chunkCount: tx.$count(chunks, eq(chunks.versionId, documentVersions.id)),
+    })
+    .from(documentVersions)
+    .where(eq(documentVersions.id, sql`${first.document.activeVersionId}::uuid`));
+  return {
+    ...toSummary(
+      first.document,
+      rows.map((row) => row.version),
+    ),
+    chunkCount: active?.chunkCount ?? 0,
+    summary: active?.summary ?? null,
+    keyTopics: active?.keyTopics ?? [],
+  };
 }
 
 export async function getFile(tx: Tx, documentId: string, versionId: string) {
@@ -107,6 +120,34 @@ export async function deleteDocument(tx: Tx, documentId: string): Promise<void> 
   await tx.update(citations).set({ citedText: null }).where(eq(citations.documentId, documentId));
   const { rowCount } = await tx.delete(documents).where(eq(documents.id, documentId));
   if (!rowCount) throw notFound();
+}
+
+/** Queues a version that could not be processed once more. */
+export async function retryVersion(
+  tx: Tx,
+  queue: IngestQueue,
+  userId: string,
+  documentId: string,
+  versionId: string,
+): Promise<DocumentDetail> {
+  // Checking the status here means that two clicks can't queue it twice.
+  const { rowCount } = await tx
+    .update(documentVersions)
+    .set({ status: 'queued', progress: 0, error: null })
+    .where(
+      and(
+        eq(documentVersions.id, versionId),
+        eq(documentVersions.documentId, documentId),
+        eq(documentVersions.status, 'failed'),
+      ),
+    );
+  if (!rowCount) {
+    const { versions } = await getDocument(tx, documentId);
+    if (!versions.some((version) => version.id === versionId)) throw notFound();
+    throw new HttpError(409, 'not_failed', 'This version doesn’t need to be retried.');
+  }
+  await queue.enqueue(tx, { versionId, userId });
+  return getDocument(tx, documentId);
 }
 
 export interface Upload {
