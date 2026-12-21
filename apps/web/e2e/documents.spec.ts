@@ -52,7 +52,7 @@ test('a document that cannot be processed says why and can be retried', async ({
   await page.getByLabel(/Choose files/).setInputFiles(pdf('Scan.pdf', ''));
   const row = page.getByRole('list', { name: 'Your documents' }).getByRole('listitem').first();
   await expect(row).toContainText('Failed');
-  await expect(row).toContainText('It may be a scan');
+  await expect(row).toContainText('This PDF has no text that could be read.');
 
   await page.getByRole('button', { name: 'Actions for Scan' }).click();
   await page.getByRole('button', { name: 'Try again' }).click();

@@ -98,3 +98,21 @@ test('markup in a document is not brought to life in an answer', async ({ page }
   await expect(log.locator('img')).toHaveCount(0);
   expect(requests.filter((url) => url.includes('tracker.test'))).toEqual([]);
 });
+
+test('a table is shown as one in the source panel', async ({ page }) => {
+  await signUp(page);
+  await page.getByLabel(/Choose files/).setInputFiles({
+    name: 'Fees.md',
+    mimeType: 'text/markdown',
+    buffer: Buffer.from('| Service | Fee |\n| --- | --- |\n| Lost key | 35 |\n| Parking | 120 |'),
+  });
+  await expect(page.getByRole('list', { name: 'Your documents' })).toContainText('Ready');
+  await page.getByRole('link', { name: 'Chat', exact: true }).click();
+  await page.getByRole('textbox', { name: 'Your question' }).fill('What is the parking fee?');
+  await page.getByRole('button', { name: 'Ask' }).click();
+  await page.getByRole('button', { name: /^Source 1/ }).click();
+
+  const source = page.getByRole('dialog', { name: 'Fees' });
+  await expect(source.getByRole('columnheader', { name: 'Service' })).toBeVisible();
+  await expect(source.getByRole('cell', { name: '120' }).locator('mark')).toBeVisible();
+});

@@ -113,6 +113,17 @@ export function DetailsDialog({ document, onRetry, onClose }: DetailsDialogProps
         </section>
       )}
 
+      {detail && detail.notes.length > 0 && (
+        <section className="mt-6">
+          <h3 className="font-semibold text-stone-900">Good to know</h3>
+          <ul className="mt-1 list-disc space-y-1 pl-5">
+            {detail.notes.map((note) => (
+              <li key={note}>{note}</li>
+            ))}
+          </ul>
+        </section>
+      )}
+
       {detail && (
         <section className="mt-6">
           <h3 className="font-semibold text-stone-900">Versions</h3>
