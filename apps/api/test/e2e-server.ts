@@ -39,4 +39,6 @@ createApp({
   db,
   queue,
   ai,
+  // Every test signs up, and they all come from the same address.
+  limits: { authAttemptsPerMinute: 1000 },
 }).listen(Number(new URL(env.API_URL ?? 'http://localhost:4000').port));
