@@ -1,0 +1,147 @@
+import { z } from 'zod';
+import { EMBEDDING_DIMENSIONS } from '../db/schema.js';
+import { RateLimiter, type RateLimit } from './rate-limiter.js';
+import { AiServiceError, retry } from './retry.js';
+import { estimateTokens } from './tokens.js';
+import type { CallOptions, Embedder, Reranker } from './types.js';
+
+const API_URL = 'https://api.voyageai.com/v1';
+const EMBEDDING_MODEL = 'voyage-4';
+const TIMEOUT_MS = 60_000;
+const MAX_BATCH_TEXTS = 128;
+const MAX_BATCH_TOKENS = 40_000;
+
+const Embeddings = z.object({
+  data: z.array(
+    z.object({ index: z.number(), embedding: z.array(z.number()).length(EMBEDDING_DIMENSIONS) }),
+  ),
+  usage: z.object({ total_tokens: z.number() }),
+});
+
+const Ranking = z.object({
+  data: z.array(z.object({ index: z.number(), relevance_score: z.number() })),
+  usage: z.object({ total_tokens: z.number() }),
+});
+
+export interface VoyageOptions {
+  apiKey: string;
+  rerankModel: string;
+  /** Applies to each model separately. */
+  rateLimit: RateLimit;
+  fetch?: typeof fetch;
+}
+
+/** Groups texts into requests that stay within `maxTokens`, keeping their order. */
+export function batchTexts(texts: string[], maxTokens: number): string[][] {
+  const batches: string[][] = [];
+  let batch: string[] = [];
+  let tokens = 0;
+  for (const text of texts) {
+    const size = estimateTokens(text);
+    if (batch.length > 0 && (tokens + size > maxTokens || batch.length === MAX_BATCH_TEXTS)) {
+      batches.push(batch);
+      batch = [];
+      tokens = 0;
+    }
+    batch.push(text);
+    tokens += size;
+  }
+  if (batch.length > 0) batches.push(batch);
+  return batches;
+}
+
+export function createVoyage({
+  apiKey,
+  rerankModel,
+  rateLimit,
+  fetch: send = fetch,
+}: VoyageOptions): Embedder & Reranker {
+  const embedLimiter = new RateLimiter(rateLimit);
+  const rerankLimiter = new RateLimiter(rateLimit);
+  // Several batches a minute use up a small token limit better than one that nearly fills it.
+  const batchTokens = Math.min(MAX_BATCH_TOKENS, Math.floor(rateLimit.tokensPerMinute / 3));
+
+  async function post<T extends z.ZodType<{ usage: { total_tokens: number } }>>(
+    path: string,
+    body: object,
+    schema: T,
+    limiter: RateLimiter,
+    tokens: number,
+    signal?: AbortSignal,
+  ): Promise<z.infer<T>> {
+    return retry(
+      async () => {
+        const use = await limiter.acquire(tokens, signal);
+        const timeout = AbortSignal.timeout(TIMEOUT_MS);
+        const res = await send(`${API_URL}${path}`, {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
+          body: JSON.stringify(body),
+          signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
+        });
+        if (!res.ok) {
+          await res.body?.cancel();
+          throw new AiServiceError('Voyage', res.status);
+        }
+        const result = schema.parse(await res.json());
+        use.tokens = result.usage.total_tokens;
+        return result;
+      },
+      { attempts: 6, delayMs: 2_000, maxDelayMs: 60_000, signal },
+    );
+  }
+
+  async function embed(input: string[], inputType: 'document' | 'query', signal?: AbortSignal) {
+    const { data } = await post(
+      '/embeddings',
+      {
+        model: EMBEDDING_MODEL,
+        input,
+        input_type: inputType,
+        output_dimension: EMBEDDING_DIMENSIONS,
+      },
+      Embeddings,
+      embedLimiter,
+      input.reduce((sum, text) => sum + estimateTokens(text), 0),
+      signal,
+    );
+    if (data.length !== input.length)
+      throw new Error('Voyage returned the wrong number of vectors');
+    return data.sort((a, b) => a.index - b.index).map(({ embedding }) => embedding);
+  }
+
+  return {
+    dimensions: EMBEDDING_DIMENSIONS,
+
+    async embedDocuments(texts, { signal, onProgress } = {}) {
+      const vectors: number[][] = [];
+      for (const batch of batchTexts(texts, batchTokens)) {
+        vectors.push(...(await embed(batch, 'document', signal)));
+        await onProgress?.(vectors.length);
+      }
+      return vectors;
+    },
+
+    async embedQuery(text, { signal }: CallOptions = {}) {
+      const [vector] = await embed([text], 'query', signal);
+      if (!vector) throw new Error('Voyage returned no vector');
+      return vector;
+    },
+
+    async rerank(query, documents, topK, { signal }: CallOptions = {}) {
+      if (documents.length === 0) return [];
+      const { data } = await post(
+        '/rerank',
+        { model: rerankModel, query, documents, top_k: Math.min(topK, documents.length) },
+        Ranking,
+        rerankLimiter,
+        // The query is read again for every document.
+        documents.reduce((sum, text) => sum + estimateTokens(text) + estimateTokens(query), 0),
+        signal,
+      );
+      return data
+        .map(({ index, relevance_score: score }) => ({ index, score }))
+        .sort((a, b) => b.score - a.score);
+    },
+  };
+}

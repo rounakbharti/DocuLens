@@ -4,9 +4,21 @@ import { z } from 'zod';
 
 const postgresUrl = z.url({ protocol: /^postgres(ql)?$/ });
 
+const apiKey = z.string().trim().min(1);
+const rateLimit = z.coerce.number().int().positive();
+
 const envSchema = z.object({
   DATABASE_URL: postgresUrl,
   PORT: z.coerce.number().int().min(1).max(65535).default(4000),
+  GEMINI_API_KEY: apiKey,
+  GEMINI_MODEL: z.string().min(1).default('gemini-3.7-flash'),
+  GEMINI_FALLBACK_MODEL: z.string().min(1).default('gemini-3.5-flash-lite'),
+  GEMINI_REQUESTS_PER_MINUTE: rateLimit.default(10),
+  VOYAGE_API_KEY: apiKey,
+  VOYAGE_RERANK_MODEL: z.string().min(1).default('rerank-3'),
+  // The defaults are Voyage's limits for accounts without a payment method.
+  VOYAGE_REQUESTS_PER_MINUTE: rateLimit.default(3),
+  VOYAGE_TOKENS_PER_MINUTE: rateLimit.default(10_000),
   LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).default('info'),
   // Proxies in front of the API, used to find the client's address for rate limiting.
   // The web app is one, since it forwards /api requests.
