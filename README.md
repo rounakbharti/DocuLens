@@ -4,12 +4,13 @@
 
 DocuLens lets you upload your own documents (PDF, DOCX, TXT and Markdown) and ask questions about them in plain language. Each answer cites the page and passage it came from, and when the documents don't contain an answer, DocuLens says so instead of guessing.
 
-> In active development. Accounts and the document library are in place; reading the documents and chat are being built next.
+> In active development. Accounts, the document library and document processing are in place; chat is being built next.
 
 ## Tech stack
 
 - **Web:** Next.js, React, Tailwind CSS
-- **API:** Express 5, Zod, Multer, pdf.js, Pino
+- **API:** Express 5, Zod, Multer, pdf.js, Mammoth, Pino
+- **AI:** Voyage AI for embeddings, Google Gemini for summaries
 - **Database:** Postgres with pgvector, Drizzle ORM, pg-boss for background jobs
 - **Tooling:** TypeScript, pnpm workspaces, Turborepo, Vitest, Testcontainers, Playwright, ESLint, Prettier
 
@@ -19,7 +20,7 @@ You need Node.js 22.13 or newer, pnpm (`corepack enable` sets it up) and Docker.
 
 ```sh
 pnpm install
-cp .env.example .env
+cp .env.example .env   # then add the two API keys
 pnpm db:up
 pnpm db:migrate
 pnpm dev
@@ -35,6 +36,19 @@ Passwords are hashed with argon2id. A session is a random token in an `HttpOnly`
 
 PDF, DOCX, TXT and Markdown files up to 20 MB and 500 pages are accepted. The API checks the content of a file, not only its name, and refuses damaged or password-protected PDFs. Uploading a file again is detected, and a file with a known name can be added as a new version. The file and the job that processes it are saved in one transaction, so neither can exist without the other. Each user can store 50 documents and 200 MB.
 
+## Processing
+
+A background worker turns each upload into passages that can be searched and cited:
+
+1. **Extract.** Text comes out as Markdown. For PDFs, lines, paragraphs, columns, headings and simple tables are worked out from the position and size of the text, and repeated headers and footers are removed. Every page keeps its number.
+2. **Split.** Passages of about 600 tokens follow the headings and overlap slightly. Tables stay whole, and long ones are split between rows with the header repeated.
+3. **Embed.** Voyage embeds each passage together with the document's title and section, so a passage makes sense without the text around it.
+4. **Activate.** The new passages replace those of the previous version in one transaction. Until then, and if anything fails, the previous version stays in use.
+
+Failed jobs are tried again three times, also when the process was killed. After that the document shows an error and can be retried. If only the summary fails, the document is still usable. Scanned PDFs without text are not supported yet.
+
+Requests to Voyage are paced to stay within the account's rate limit. Without a payment method that is 3 requests and 10,000 tokens a minute, or roughly 15 pages a minute. For accounts with higher limits, raise `VOYAGE_REQUESTS_PER_MINUTE` and `VOYAGE_TOKENS_PER_MINUTE`.
+
 ## Data isolation
 
 Every table is protected by Postgres row-level security. The API connects as `doculens_app`, a role that cannot bypass it, and queries on user data run in a transaction tied to a single user. A query that forgets to filter by user still returns only that user's rows. Migrations run separately, as the schema owner.
@@ -46,6 +60,7 @@ Every table is protected by Postgres row-level security. The API connects as `do
 | `pnpm dev`         | Run the web app and the API            |
 | `pnpm build`       | Build every package                    |
 | `pnpm test`        | Run the tests, needs Docker            |
+| `pnpm test:live`   | Try the AI services with your keys     |
 | `pnpm e2e`         | Run the browser tests, needs Docker    |
 | `pnpm db:up`       | Start Postgres in Docker               |
 | `pnpm db:migrate`  | Apply database migrations              |
@@ -55,7 +70,7 @@ Every table is protected by Postgres row-level security. The API connects as `do
 | `pnpm typecheck`   | Type-check every package               |
 | `pnpm format`      | Format the code with Prettier          |
 
-To run only the tests that don't need Docker, use `pnpm --filter @doculens/api test:unit`.
+Apart from `test:live`, the tests use stand-ins for the AI services and need no keys. To run only the tests that don't need Docker, use `pnpm --filter @doculens/api test:unit`.
 
 The browser tests use the same ports as `pnpm dev`. Stop it first, or set `WEB_ORIGIN` and `API_URL` to other local addresses. Before the first run, install the browser with `pnpm --filter @doculens/web exec playwright install chromium`.
 
