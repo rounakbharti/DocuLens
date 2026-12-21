@@ -67,6 +67,7 @@ export function DocumentRow({
             <button
               type="button"
               onClick={onOpen}
+              disabled={!hydrated}
               className="max-w-full truncate underline-offset-4 hover:underline"
             >
               {document.title}

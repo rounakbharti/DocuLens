@@ -1,6 +1,7 @@
 'use client';
 
 import { useId, useRef, useState } from 'react';
+import { useHydrated } from '@/lib/use-hydrated';
 
 type MenuItem = { label: string; danger?: boolean } & ({ href: string } | { onSelect: () => void });
 
@@ -12,6 +13,7 @@ export function Menu({ label, items }: { label: string; items: MenuItem[] }) {
   const [open, setOpen] = useState(false);
   const button = useRef<HTMLButtonElement>(null);
   const listId = useId();
+  const ready = useHydrated();
 
   function close() {
     setOpen(false);
@@ -32,6 +34,7 @@ export function Menu({ label, items }: { label: string; items: MenuItem[] }) {
         ref={button}
         type="button"
         aria-label={label}
+        disabled={!ready}
         aria-expanded={open}
         aria-controls={listId}
         onClick={() => setOpen(!open)}

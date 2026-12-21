@@ -3,6 +3,7 @@
 import { FILE_TYPES, MAX_FILE_BYTES } from '@doculens/shared';
 import { useState, type DragEvent } from 'react';
 import { formatBytes } from '@/lib/format';
+import { useHydrated } from '@/lib/use-hydrated';
 
 export const acceptedTypes = Object.keys(FILE_TYPES)
   .map((extension) => `.${extension}`)
@@ -10,6 +11,8 @@ export const acceptedTypes = Object.keys(FILE_TYPES)
 
 export function UploadZone({ onFiles }: { onFiles: (files: File[]) => void }) {
   const [dragging, setDragging] = useState(false);
+  // A file chosen before React takes over would be ignored without a word.
+  const ready = useHydrated();
 
   function handleDrop(event: DragEvent) {
     event.preventDefault();
@@ -30,6 +33,7 @@ export function UploadZone({ onFiles }: { onFiles: (files: File[]) => void }) {
       <input
         type="file"
         multiple
+        disabled={!ready}
         accept={acceptedTypes}
         className="sr-only"
         onChange={(event) => {

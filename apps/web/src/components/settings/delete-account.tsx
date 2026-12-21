@@ -7,6 +7,7 @@ import { Dialog } from '@/components/dialog';
 import { TextField } from '@/components/text-field';
 import { ApiRequestError, apiRequest, errorMessage } from '@/lib/api';
 import { loadPage } from '@/lib/load-page';
+import { useHydrated } from '@/lib/use-hydrated';
 
 function DeleteAccountDialog({ email, onCancel }: { email: string; onCancel: () => void }) {
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -90,9 +91,15 @@ function DeleteAccountDialog({ email, onCancel }: { email: string; onCancel: () 
 
 export function DeleteAccount({ email }: { email: string }) {
   const [open, setOpen] = useState(false);
+  const ready = useHydrated();
   return (
     <>
-      <button type="button" onClick={() => setOpen(true)} className={dangerButton}>
+      <button
+        type="button"
+        onClick={() => setOpen(true)}
+        disabled={!ready}
+        className={dangerButton}
+      >
         Delete account
       </button>
       {open && <DeleteAccountDialog email={email} onCancel={() => setOpen(false)} />}

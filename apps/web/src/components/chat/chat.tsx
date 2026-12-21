@@ -9,6 +9,7 @@ import {
 import Link from 'next/link';
 import { useLayoutEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
 import { primaryButton, secondaryButton } from '@/components/button';
+import { useHydrated } from '@/lib/use-hydrated';
 import { Answer } from './answer';
 import { CitationPanel } from './citation-panel';
 import { ScopePicker, useScope } from './scope';
@@ -37,6 +38,8 @@ interface ChatProps {
 export function Chat({ conversation, documents }: ChatProps) {
   const { messages, pending, failure, ask, stop } = useChat(conversation);
   const [question, setQuestion] = useState('');
+  // What is typed before React takes over would be lost.
+  const ready = useHydrated();
   const [openCitation, setOpenCitation] = useState<{ citation: Citation; related: boolean }>();
   const showCitation = (citation: Citation, related = false) =>
     setOpenCitation({ citation, related });
@@ -174,6 +177,7 @@ export function Chat({ conversation, documents }: ChatProps) {
           <div className="rounded-xl border border-stone-300 bg-white p-2 focus-within:border-stone-900">
             <textarea
               value={question}
+              readOnly={!ready}
               onChange={(event) => setQuestion(event.target.value)}
               onKeyDown={handleKeyDown}
               maxLength={MAX_QUESTION_LENGTH}
