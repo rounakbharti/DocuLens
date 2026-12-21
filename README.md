@@ -53,12 +53,19 @@ Requests to Voyage are paced to stay within the account's rate limit. Without a 
 
 Each question goes through the same steps:
 
-1. **Search.** Passages are found by meaning (pgvector) and by words (Postgres full-text search), and the two rankings are combined with reciprocal rank fusion. Only the current version of each document is searched, and the search can be limited to chosen documents.
-2. **Rerank.** Voyage reranks the best 30 passages. Up to eight go to the model, with at most four from one document if others match too.
-3. **Answer.** Gemini answers in sentences, each with a word-for-word quote from a passage. Passages are marked as untrusted text, and the model is told not to follow instructions in them.
-4. **Check.** The API looks up every quote in its passage before the sentence is shown. A sentence without a real quote is left out. If none are left, DocuLens says that it couldn't find an answer.
+1. **Understand.** A follow-up such as "and the deposit?" is first written out as a full question by the smaller Gemini model, for the search only.
+2. **Search.** Passages are found by meaning (pgvector) and by words (Postgres full-text search), and the two rankings are combined with reciprocal rank fusion. Only the current version of each document is searched, and the search can be limited to chosen documents.
+3. **Rerank.** Voyage reranks the best 30 passages. Up to eight go to the model, with at most four from one document if others match too. If even the best one scores below `GATE_THRESHOLD`, the model isn't asked and DocuLens says that it couldn't find an answer.
+4. **Answer.** Gemini answers in sentences, each with a word-for-word quote from a passage. If documents disagree, it gives each answer with its own source.
+5. **Check.** Before a sentence is shown, the API looks up its quotes in the passages and checks that every number in the sentence is also in a quote. Amounts, dates and times may be written differently, as in "$1,250" and "1250 dollars", but not have another value. Other sentences are left out. If none are left, DocuLens says that it couldn't find an answer and offers the closest passages, marked as not being one.
 
-The check proves that a quote is in the document. It does not prove that the sentence draws the right conclusion from it, which is why a click on a citation opens the passage with the quote highlighted.
+The only sentence allowed without a quote has a fixed form, "The documents don't say …", and appears only next to a proven one.
+
+These checks prove that the quotes are real and the numbers match them. They don't prove that a sentence draws the right conclusion, which is why a click on a citation opens the passage with the quote highlighted.
+
+Documents can contain text that tries to steer the model. Passages are therefore marked as data in the prompt and can't close that mark, and an answer still has to pass the checks above. Answers are shown without raw HTML or images, so they can't send anything elsewhere by being displayed.
+
+The threshold of 0.35 comes from trying 23 questions on two documents. For the 13 that had an answer, the best passage scored 0.47 or more. For the 10 that had none, it scored between 0.25 and 0.49, and 7 of them were below the threshold. The scores overlap, so the threshold is low on purpose: it only stops questions that have little to do with the documents, and the later steps deal with the rest. The gate is skipped when Voyage's rate limit leaves no room to score every passage.
 
 Answers are streamed as server-sent events. Closing the page or pressing Stop ends the request to the model and keeps what was written so far. The last three answered questions of a conversation are passed along, so follow-up questions work.
 
