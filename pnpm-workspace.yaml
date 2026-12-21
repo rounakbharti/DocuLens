@@ -4,3 +4,6 @@ packages:
 
 ignoredBuiltDependencies:
   - esbuild
+  - cpu-features
+  - protobufjs
+  - ssh2
