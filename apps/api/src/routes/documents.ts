@@ -7,6 +7,7 @@ import type { Database } from '../db/client.js';
 import { inspectFile } from '../documents/inspect-file.js';
 import {
   deleteDocument,
+  deleteOldVersions,
   getDocument,
   getFile,
   listDocuments,
@@ -31,6 +32,8 @@ const UploadFields = z.object({
   documentId: z.uuid().optional(),
   asNew: z.stringbool().default(false),
 });
+
+const Deletion = z.object({ deleteConversations: z.boolean().default(false) });
 
 const Filename = z
   .string()
@@ -131,9 +134,18 @@ export function documentsRouter({ db, cookie, queue, limits }: DocumentsDeps): R
     },
   );
 
+  router.delete('/:id/versions/old', async (req, res) => {
+    const id = parseId(req.params.id);
+    const body: DocumentDetail = await db.withUser(currentUserId(req), (tx) =>
+      deleteOldVersions(tx, queue, id),
+    );
+    res.json(body);
+  });
+
   router.delete('/:id', async (req, res) => {
     const id = parseId(req.params.id);
-    await db.withUser(currentUserId(req), (tx) => deleteDocument(tx, id));
+    const options = parseBody(Deletion, req.body ?? {});
+    await db.withUser(currentUserId(req), (tx) => deleteDocument(tx, queue, id, options));
     res.status(204).end();
   });
 

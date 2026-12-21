@@ -43,6 +43,13 @@
       "when": 1797893263834,
       "tag": "0005_document_notes",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1797895902648,
+      "tag": "0006_citations_forget_title",
+      "breakpoints": true
     }
   ]
 }

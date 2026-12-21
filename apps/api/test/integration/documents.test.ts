@@ -269,7 +269,9 @@ describe('deleting', () => {
     expect((await remove(`/documents/${user.documentId}`, user.cookie)).status).toBe(204);
 
     const kept = await db.withUser(user.userId, (tx) => tx.select().from(citations));
-    expect(kept).toMatchObject([{ citedText: null, chunkId: null, documentTitle: 'Lease' }]);
+    expect(kept).toMatchObject([
+      { citedText: null, chunkId: null, documentId: null, versionId: null, documentTitle: null },
+    ]);
   });
 });
 

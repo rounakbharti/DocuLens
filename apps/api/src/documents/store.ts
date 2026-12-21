@@ -1,9 +1,18 @@
 import { createHash } from 'node:crypto';
 import type { DocumentDetail, DocumentSummary, DocumentVersion } from '@doculens/shared';
-import { and, count, desc, eq, getTableColumns, max, or, sql, sum } from 'drizzle-orm';
+import { and, count, desc, eq, getTableColumns, inArray, max, ne, or, sql, sum } from 'drizzle-orm';
 import type { Limits } from '../config/limits.js';
 import type { Tx } from '../db/client.js';
-import { chunks, citations, documents, documentVersions, fileBlobs, users } from '../db/schema.js';
+import { lockUser } from '../db/lock-user.js';
+import {
+  chunks,
+  citations,
+  conversations,
+  documents,
+  documentVersions,
+  fileBlobs,
+  messages,
+} from '../db/schema.js';
 import type { IngestQueue } from '../ingestion/queue.js';
 import { HttpError } from '../lib/http-error.js';
 import type { InspectedFile } from './inspect-file.js';
@@ -128,11 +137,59 @@ export async function getFile(tx: Tx, documentId: string, versionId: string) {
   return file;
 }
 
-export async function deleteDocument(tx: Tx, documentId: string): Promise<void> {
-  // Past answers keep their citations, but not the text they quoted.
-  await tx.update(citations).set({ citedText: null }).where(eq(citations.documentId, documentId));
+export interface DeleteOptions {
+  /** Also deletes the conversations with an answer from this document. */
+  deleteConversations?: boolean;
+}
+
+/**
+ * Deletes a document with all its versions, files, passages and jobs. Past answers stay, unless
+ * asked otherwise, but nothing is left in their citations.
+ */
+export async function deleteDocument(
+  tx: Tx,
+  queue: IngestQueue,
+  documentId: string,
+  { deleteConversations = false }: DeleteOptions = {},
+): Promise<void> {
+  await lockUser(tx);
+  const { versions } = await getDocument(tx, documentId);
+  for (const { id: versionId } of versions) await queue.cancel(tx, { versionId });
+
+  if (deleteConversations) {
+    const answeredFromIt = tx
+      .select({ id: messages.conversationId })
+      .from(messages)
+      .innerJoin(citations, eq(citations.messageId, messages.id))
+      // Without an answer, the document only came up as a near miss.
+      .where(and(eq(citations.documentId, documentId), ne(messages.status, 'abstained')));
+    await tx.delete(conversations).where(inArray(conversations.id, answeredFromIt));
+  }
+  await tx
+    .update(citations)
+    .set({ citedText: null, documentTitle: null })
+    .where(eq(citations.documentId, documentId));
   const { rowCount } = await tx.delete(documents).where(eq(documents.id, documentId));
   if (!rowCount) throw notFound();
+}
+
+/** Deletes the versions before the active one, together with what past answers quote from them. */
+export async function deleteOldVersions(
+  tx: Tx,
+  queue: IngestQueue,
+  documentId: string,
+): Promise<DocumentDetail> {
+  await lockUser(tx);
+  const { versions, activeVersion } = await getDocument(tx, documentId);
+  const old = versions
+    .filter((version) => version.versionNo < (activeVersion?.versionNo ?? 0))
+    .map((version) => version.id);
+  if (old.length > 0) {
+    for (const versionId of old) await queue.cancel(tx, { versionId });
+    await tx.update(citations).set({ citedText: null }).where(inArray(citations.versionId, old));
+    await tx.delete(documentVersions).where(inArray(documentVersions.id, old));
+  }
+  return getDocument(tx, documentId);
 }
 
 /** Queues a version that could not be processed once more. */
@@ -186,7 +243,7 @@ export async function saveUpload(
   const title = upload.filename.replace(/\.[^.]+$/, '');
 
   // Uploads by one user take turns, so the checks below still hold when the rows are written.
-  await tx.select({ id: users.id }).from(users).for('no key update');
+  await lockUser(tx);
 
   const [duplicate] = await tx
     .select({ documentId: documents.id, title: documents.title })

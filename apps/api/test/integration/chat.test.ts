@@ -448,11 +448,11 @@ describe('asking a question', () => {
     const citation = async () => (await read(id)).messages[1]?.citations[0];
     expect(await citation()).toMatchObject({ passage: null, quote: RENT, page: 1 });
 
-    await db.withUser(user.id, (tx) => deleteDocument(tx, documentId));
+    await db.withUser(user.id, (tx) => deleteDocument(tx, unusedQueue, documentId));
     expect(await citation()).toMatchObject({
       documentId: null,
       quote: null,
-      documentTitle: 'Lease',
+      documentTitle: null,
     });
   });
 

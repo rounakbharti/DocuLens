@@ -7,15 +7,16 @@ export const MAX_TITLE_LENGTH = 100;
 export const Citation = z.object({
   /** The number shown in the answer, such as [1]. */
   position: z.number().int(),
+  /** Null once the document is deleted, like everything else about it. */
   documentId: z.uuid().nullable(),
-  documentTitle: z.string(),
+  documentTitle: z.string().nullable(),
   versionId: z.uuid().nullable(),
   versionNo: z.number().int().nullable(),
   /** Null for formats without pages. */
   page: z.number().int().nullable(),
   /**
    * The quoted words as they appear in the document, with " … " where parts were left out.
-   * Null once the document is deleted.
+   * Null once the document, or the version it was in, is deleted.
    */
   quote: z.string().nullable(),
   section: z.string().nullable(),

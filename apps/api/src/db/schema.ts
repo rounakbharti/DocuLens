@@ -210,7 +210,10 @@ export const messages = pgTable(
   ],
 );
 
-/** Outlives its source: the references go null when a chunk, version or document is deleted. */
+/**
+ * Outlives its source: the references go null when a chunk, version or document is deleted. The
+ * quote goes with its version, and the title with the document.
+ */
 export const citations = pgTable(
   'citations',
   {
@@ -224,7 +227,7 @@ export const citations = pgTable(
     position: integer().notNull().default(1),
     page: integer(),
     citedText: text(),
-    documentTitle: text().notNull(),
+    documentTitle: text(),
   },
   (t) => [
     foreignKey({

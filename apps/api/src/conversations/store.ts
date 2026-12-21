@@ -6,7 +6,15 @@ import {
 } from '@doculens/shared';
 import { and, asc, desc, eq, inArray, sql } from 'drizzle-orm';
 import type { Tx } from '../db/client.js';
-import { chunks, citations, conversations, documentVersions, messages } from '../db/schema.js';
+import { lockUser } from '../db/lock-user.js';
+import {
+  chunks,
+  citations,
+  conversations,
+  documents,
+  documentVersions,
+  messages,
+} from '../db/schema.js';
 import { HttpError } from '../lib/http-error.js';
 import type { AnswerDraft } from '../rag/answer.js';
 import type { Turn } from '../rag/prompt.js';
@@ -94,12 +102,13 @@ export async function deleteConversation(tx: Tx, id: string): Promise<void> {
   if (!rowCount) throw notFound();
 }
 
-/** The last answered questions, oldest first. */
+/** The last answered questions, oldest first. Leaves out answers whose source was deleted. */
 export async function getHistory(tx: Tx, conversationId: string): Promise<Turn[]> {
   const { messages: all } = await getConversation(tx, conversationId);
   const turns = all.flatMap((message, i): Turn[] => {
     const question = all[i - 1];
     if (message.status !== 'answered' || question?.role !== 'user') return [];
+    if (message.citations.some(({ quote }) => quote === null)) return [];
     return [{ question: question.content, answer: message.content.replace(/ ?\[\d+\]/g, '') }];
   });
   return turns.slice(-HISTORY_TURNS);
@@ -122,6 +131,7 @@ export interface FinishedTurn {
 /** Saves a question together with its answer. */
 export async function saveTurn(tx: Tx, turn: FinishedTurn): Promise<Message> {
   const { conversationId, userId, question, askedAt, answer } = turn;
+  await lockUser(tx);
   const { rowCount } = await tx
     .update(conversations)
     .set({ updatedAt: new Date() })
@@ -162,8 +172,17 @@ async function saveCitations(
   cited: AnswerDraft['citations'],
 ): Promise<void> {
   if (cited.length === 0) return;
-  // A document may have been deleted, or replaced by a new version, since it was searched. The
-  // locks keep that from happening until the citations are saved.
+  // Since the search, a document may have been deleted or replaced by a new version. Deleting waits
+  // for the lock on the user, and the locks on the passages hold off a new version.
+  const documentIds = await tx
+    .select({ id: documents.id })
+    .from(documents)
+    .where(
+      inArray(
+        documents.id,
+        cited.flatMap((citation) => citation.documentId ?? []),
+      ),
+    );
   const versionIds = await tx
     .select({ id: documentVersions.id })
     .from(documentVersions)
@@ -172,8 +191,7 @@ async function saveCitations(
         documentVersions.id,
         cited.flatMap((citation) => citation.versionId ?? []),
       ),
-    )
-    .for('key share');
+    );
   const chunkIds = await tx
     .select({ id: chunks.id })
     .from(chunks)
@@ -187,17 +205,18 @@ async function saveCitations(
 
   await tx.insert(citations).values(
     cited.map(({ position, page, documentTitle, ...citation }) => {
-      const exists = versionIds.some(({ id }) => id === citation.versionId);
+      const hasDocument = documentIds.some(({ id }) => id === citation.documentId);
+      const hasVersion = versionIds.some(({ id }) => id === citation.versionId);
       return {
         messageId,
         userId,
         position,
         page,
-        documentTitle,
+        documentTitle: hasDocument ? documentTitle : null,
         chunkId: chunkIds.some(({ id }) => id === citation.chunkId) ? citation.chunkId : null,
-        documentId: exists ? citation.documentId : null,
-        versionId: exists ? citation.versionId : null,
-        citedText: exists ? citation.quote : null,
+        documentId: hasDocument ? citation.documentId : null,
+        versionId: hasVersion ? citation.versionId : null,
+        citedText: hasVersion ? citation.quote : null,
       };
     }),
   );

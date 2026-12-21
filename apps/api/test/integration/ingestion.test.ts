@@ -292,7 +292,7 @@ describe('processing a document', { timeout: 30_000 }, () => {
         embedder: {
           ...fakeEmbedder,
           async embedDocuments(...args) {
-            await db.withUser(userId, (tx) => deleteDocument(tx, id));
+            await db.withUser(userId, (tx) => deleteDocument(tx, queue, id));
             return fakeEmbedder.embedDocuments(...args);
           },
         },
