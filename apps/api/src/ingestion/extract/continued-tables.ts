@@ -1,15 +1,10 @@
 import type { ExtractedPage } from './index.js';
+import { isTableRow, isTableSeparator, tableCells } from './markdown-table.js';
 
-const isRow = (line: string | undefined) => line !== undefined && /^\s*\|/.test(line);
-const isSeparator = (line: string | undefined) =>
-  line !== undefined && /^\s*\|(\s*:?-+:?\s*\|)+\s*$/.test(line);
+const isRow = (line: string | undefined) => line !== undefined && isTableRow(line);
+const isSeparator = (line: string | undefined) => line !== undefined && isTableSeparator(line);
 
-const cellsOf = (row: string) =>
-  row
-    .trim()
-    .replace(/^\||\|$/g, '')
-    .split(/(?<!\\)\|/)
-    .map((cell) => cell.replace(/[*_]/g, '').trim());
+const cellsOf = (row: string) => tableCells(row).map((cell) => cell.replace(/[*_]/g, ''));
 
 type Kind = 'empty' | 'year' | 'number' | 'text';
 

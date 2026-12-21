@@ -10,3 +10,15 @@ export function markdownTable(rows: string[][]): string {
   );
   return [header, line(Array<string>(columns).fill('---')), ...body].join('\n');
 }
+
+export const isTableRow = (line: string) => /^\s*\|.*\|\s*$/.test(line);
+
+/** The line of dashes below the header. */
+export const isTableSeparator = (line: string) => /^\s*\|(\s*:?-+:?\s*\|)+\s*$/.test(line);
+
+export const tableCells = (row: string) =>
+  row
+    .trim()
+    .replace(/^\||\|$/g, '')
+    .split(/(?<!\\)\|/)
+    .map((text) => text.trim());

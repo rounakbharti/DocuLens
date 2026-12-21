@@ -1,27 +1,35 @@
+import { isTableRow, isTableSeparator, tableCells } from './markdown-table.js';
+
 // Corrects mistakes that models tend to make when they transcribe a page. The numbers are usually
 // right, but next to an empty cell they can end up in the wrong column. Where the PDF has text, its
 // position on the page tells which column each number belongs to.
 
-const isRow = (line: string) => /^\s*\|.*\|\s*$/.test(line);
-const isSeparator = (line: string) => /^\s*\|(\s*:?-+:?\s*\|)+\s*$/.test(line);
 const hasDigit = (text: string) => /\d/.test(text);
 
-const cellsOf = (row: string) =>
-  row
-    .trim()
-    .slice(1, -1)
-    .split(/(?<!\\)\|/)
-    .map((cell) => cell.trim());
 const toRow = (cells: string[]) => `| ${cells.join(' | ')} |`;
+
+/** Joins the parts of a row that has a line break in one of its cells. */
+function joinRows(lines: string[]): string[] {
+  const result: string[] = [];
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i] ?? '';
+    const next = lines[i + 1] ?? '';
+    const isCut = /^\s*\|.*[^|\s]\s*$/.test(line) && /^\s*[^|\s].*\|\s*$/.test(next);
+    result.push(isCut ? `${line.trimEnd()} ${next.trimStart()}` : line);
+    if (isCut) i++;
+  }
+  return result;
+}
 
 /** Adds the line below a table's header where it is missing. Without it, the rows are just text. */
 function addSeparators(lines: string[]): string[] {
   return lines.flatMap((line, i) => {
     const next = lines[i + 1] ?? '';
-    const isFirst = isRow(line) && !isRow(lines[i - 1] ?? '');
-    if (!isFirst || !isRow(next) || isSeparator(next) || isSeparator(line)) return line;
-    const columns = cellsOf(line).length;
-    if (cellsOf(next).length !== columns) return line;
+    const isFirst = isTableRow(line) && !isTableRow(lines[i - 1] ?? '');
+    if (!isFirst || !isTableRow(next) || isTableSeparator(next) || isTableSeparator(line))
+      return line;
+    const columns = tableCells(line).length;
+    if (tableCells(next).length !== columns) return line;
     return [line, toRow(Array<string>(columns).fill('---'))];
   });
 }
@@ -70,18 +78,19 @@ export function repairTranscription(
   const levels = new Map(
     [...embedded.matchAll(/^(#{1,6}) (.+)$/gm)].map(([, marks = '', title = '']) => [title, marks]),
   );
-  const lines = addSeparators(markdown.replace(/ *<br ?\/?> */gi, ' ').split('\n'));
+  const lines = addSeparators(joinRows(markdown.replace(/ *<br ?\/?> */gi, ' ').split('\n')));
   const result: string[] = [];
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i] ?? '';
     const next = lines[i + 1] ?? '';
-    if (isRow(line) && isSeparator(next)) {
+    if (isTableRow(line) && isTableSeparator(next)) {
       const merged =
-        isRow(lines[i + 2] ?? '') && mergeHeader(cellsOf(line), cellsOf(lines[i + 2] ?? ''));
+        isTableRow(lines[i + 2] ?? '') &&
+        mergeHeader(tableCells(line), tableCells(lines[i + 2] ?? ''));
       result.push(merged ? toRow(merged) : line, next);
       i += merged ? 2 : 1;
-    } else if (isRow(line)) {
-      const cells = cellsOf(line);
+    } else if (isTableRow(line)) {
+      const cells = tableCells(line);
       const aligned = alignRow(cells, placed);
       result.push(aligned === cells ? line : toRow(aligned));
     } else {

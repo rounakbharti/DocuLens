@@ -50,6 +50,13 @@ describe('repairTranscription', () => {
     expect(repairTranscription('| Only one row |')).toBe('| Only one row |');
   });
 
+  it('joins a row that has a line break in a cell', () => {
+    const rest = '| --- | --- |\n| South | 2 |';
+    expect(repairTranscription(`| Region | Sum |\n${rest}\n| East<br>\n(estimate) | 3 |`)).toBe(
+      `| Region | Sum |\n${rest}\n| East (estimate) | 3 |`,
+    );
+  });
+
   it('removes line breaks in cells and uses the heading levels of the PDF', () => {
     expect(repairTranscription('# Fees\n\n| A<br>(b) | c |', [], '## Fees\n\ntext')).toBe(
       '## Fees\n\n| A (b) | c |',
