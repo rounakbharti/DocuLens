@@ -26,6 +26,12 @@ export interface GeminiOptions {
   fetch?: typeof fetch;
 }
 
+interface ModelOptions {
+  signal?: AbortSignal | undefined;
+  timeoutMs?: number;
+  fast?: boolean;
+}
+
 const ExtractedPages = z.object({
   pages: z.array(z.object({ position: z.int(), markdown: z.string() })),
 });
@@ -78,12 +84,12 @@ export function createGemini({
   /** Tries each model in turn, with a few attempts at each. */
   async function withFallback<T>(
     call: (model: string, signal: AbortSignal) => Promise<T>,
-    signal?: AbortSignal,
-    timeoutMs = TIMEOUT_MS,
+    { signal, timeoutMs = TIMEOUT_MS, fast = false }: ModelOptions = {},
   ): Promise<T> {
     let failure: unknown;
-    const available = models.filter((name) => (overloadedUntil.get(name) ?? 0) <= Date.now());
-    for (const name of available.length > 0 ? available : models) {
+    const preferred = fast ? models.toReversed() : models;
+    const available = preferred.filter((name) => (overloadedUntil.get(name) ?? 0) <= Date.now());
+    for (const name of available.length > 0 ? available : preferred) {
       try {
         return await retry(
           async () => {
@@ -112,23 +118,18 @@ export function createGemini({
   function generate(
     contents: string | Content[],
     config: GenerateContentConfig,
-    signal?: AbortSignal,
-    timeoutMs?: number,
+    options?: ModelOptions,
   ): Promise<string> {
     return concurrency(() =>
-      withFallback(
-        async (name, abortSignal) => {
-          const { text } = await client.models.generateContent({
-            model: name,
-            contents,
-            config: { ...config, abortSignal },
-          });
-          if (!text) throw new Error('Gemini returned no text');
-          return text;
-        },
-        signal,
-        timeoutMs,
-      ),
+      withFallback(async (name, abortSignal) => {
+        const { text } = await client.models.generateContent({
+          model: name,
+          contents,
+          config: { ...config, abortSignal },
+        });
+        if (!text) throw new Error('Gemini returned no text');
+        return text;
+      }, options),
     );
   }
 
@@ -136,8 +137,7 @@ export function createGemini({
     contents: string | Content[],
     systemInstruction: string,
     schema: T,
-    signal?: AbortSignal,
-    timeoutMs?: number,
+    options: ModelOptions = {},
   ): Promise<z.infer<T>> {
     const text = await generate(
       contents,
@@ -145,9 +145,9 @@ export function createGemini({
         systemInstruction,
         responseMimeType: 'application/json',
         responseJsonSchema: z.toJSONSchema(schema),
+        ...(options.fast && { thinkingConfig: { thinkingLevel: ThinkingLevel.LOW } }),
       },
-      signal,
-      timeoutMs,
+      options,
     );
     let json: unknown;
     try {
@@ -161,10 +161,10 @@ export function createGemini({
 
   return {
     generateText: ({ system, user }, { signal } = {}) =>
-      generate(user, { systemInstruction: system }, signal),
+      generate(user, { systemInstruction: system }, { signal }),
 
-    generateJson: ({ system, user }, schema, { signal, timeoutMs } = {}) =>
-      generateJson(user, system, schema, signal, timeoutMs),
+    generateJson: ({ system, user }, schema, options) =>
+      generateJson(user, system, schema, options),
 
     async *streamText({ system, user }: Prompt, { signal, schema, timeoutMs = TIMEOUT_MS } = {}) {
       const config: GenerateContentConfig = {
@@ -177,21 +177,24 @@ export function createGemini({
         }),
       };
       // Trying again is only safe until the first piece of text has been passed on.
-      const { first, rest, silence } = await withFallback(async (name) => {
-        const silence = watchSilence(timeoutMs, signal);
-        try {
-          const stream = await client.models.generateContentStream({
-            model: name,
-            contents: user,
-            config: { ...config, abortSignal: silence.signal },
-          });
-          const rest = stream[Symbol.asyncIterator]();
-          return { first: await rest.next(), rest, silence };
-        } catch (err) {
-          silence.stop();
-          throw silence.explain(err);
-        }
-      }, signal);
+      const { first, rest, silence } = await withFallback(
+        async (name) => {
+          const silence = watchSilence(timeoutMs, signal);
+          try {
+            const stream = await client.models.generateContentStream({
+              model: name,
+              contents: user,
+              config: { ...config, abortSignal: silence.signal },
+            });
+            const rest = stream[Symbol.asyncIterator]();
+            return { first: await rest.next(), rest, silence };
+          } catch (err) {
+            silence.stop();
+            throw silence.explain(err);
+          }
+        },
+        { signal },
+      );
 
       try {
         for (let next = first; !next.done; next = await rest.next()) {
@@ -227,7 +230,7 @@ export function createGemini({
         ],
         EXTRACT_PROMPT,
         ExtractedPages,
-        signal,
+        { signal },
       );
       return new Map(
         result.pages.flatMap(({ position, markdown }) => {

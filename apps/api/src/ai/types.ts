@@ -39,7 +39,11 @@ export interface Llm {
     prompt: Prompt,
     schema: T,
     /** `timeoutMs` is how long each model gets to answer before the next one is tried. */
-    options?: CallOptions & { timeoutMs?: number },
+    options?: CallOptions & {
+      timeoutMs?: number;
+      /** Starts with the smaller model, for simple tasks that someone is waiting for. */
+      fast?: boolean;
+    },
   ): Promise<z.infer<T>>;
   /** With a schema, the text is JSON that should follow it. */
   streamText(
