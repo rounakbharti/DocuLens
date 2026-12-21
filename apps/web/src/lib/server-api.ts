@@ -1,7 +1,14 @@
 import 'server-only';
-import { DocumentList, User, type DocumentSummary } from '@doculens/shared';
+import {
+  ConversationDetail,
+  ConversationList,
+  DocumentList,
+  User,
+  type Conversation,
+  type DocumentSummary,
+} from '@doculens/shared';
 import { cookies } from 'next/headers';
-import { redirect } from 'next/navigation';
+import { notFound, redirect } from 'next/navigation';
 import { cache } from 'react';
 import { apiUrl } from './api-url';
 
@@ -12,6 +19,7 @@ async function apiGet(path: string): Promise<unknown> {
     cache: 'no-store',
   });
   if (res.status === 401) redirect('/login');
+  if (res.status === 404) notFound();
   if (!res.ok) throw new Error(`GET ${path} failed with ${res.status}`);
   return res.json();
 }
@@ -23,4 +31,12 @@ export const getCurrentUser = cache(async (): Promise<User> =>
 
 export async function getDocuments(): Promise<DocumentSummary[]> {
   return DocumentList.parse(await apiGet('/documents')).documents;
+}
+
+export async function getConversations(): Promise<Conversation[]> {
+  return ConversationList.parse(await apiGet('/conversations')).conversations;
+}
+
+export async function getConversation(id: string): Promise<ConversationDetail> {
+  return ConversationDetail.parse(await apiGet(`/conversations/${encodeURIComponent(id)}`));
 }

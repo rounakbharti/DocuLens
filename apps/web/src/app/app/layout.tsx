@@ -1,23 +1,29 @@
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { LogoutButton } from '@/components/logout-button';
+import { MainNav } from '@/components/main-nav';
 import { getCurrentUser } from '@/lib/server-api';
 
 export default async function AppLayout({ children }: { children: ReactNode }) {
   const user = await getCurrentUser();
 
   return (
-    <div className="flex min-h-screen flex-col">
+    <div className="flex h-dvh flex-col">
       <header className="border-b border-stone-200 bg-white">
-        <div className="mx-auto flex max-w-5xl items-center gap-4 px-6 py-3">
-          <Link href="/app" className="mr-auto text-lg font-semibold tracking-tight">
+        <div className="mx-auto flex max-w-5xl items-center gap-3 px-4 py-3 sm:gap-4 sm:px-6">
+          <Link href="/app" className="text-lg font-semibold tracking-tight">
             DocuLens
           </Link>
-          <span className="min-w-0 truncate text-sm text-stone-600">{user.email}</span>
-          <LogoutButton />
+          <MainNav />
+          <span className="ml-auto hidden min-w-0 truncate text-sm text-stone-600 md:block">
+            {user.email}
+          </span>
+          <div className="ml-auto flex items-center gap-3 md:ml-0">
+            <LogoutButton />
+          </div>
         </div>
       </header>
-      <main className="mx-auto w-full max-w-5xl flex-1 px-6 py-10">{children}</main>
+      {children}
     </div>
   );
 }

@@ -1,0 +1,117 @@
+import {
+  Conversation,
+  ConversationDetail,
+  type ChatEvent,
+  type Citation,
+  type Message,
+} from '@doculens/shared';
+import { useRouter } from 'next/navigation';
+import { useEffect, useRef, useState } from 'react';
+import { apiRequest, errorMessage } from '@/lib/api';
+import { askQuestion } from '@/lib/chat-stream';
+
+/** The turn that is being answered. It becomes two messages once the API has saved it. */
+export interface PendingTurn {
+  question: string;
+  step: 'searching' | 'answering';
+  content: string;
+  citations: Citation[];
+}
+
+function apply(turn: PendingTurn, event: ChatEvent): PendingTurn {
+  switch (event.type) {
+    case 'status':
+      return { ...turn, step: event.step };
+    case 'citations':
+      return { ...turn, citations: [...turn.citations, ...event.citations] };
+    case 'delta':
+      return { ...turn, content: turn.content + event.text };
+    default:
+      return turn;
+  }
+}
+
+const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+/** A conversation and the question being answered. Without a conversation, asking starts one. */
+export function useChat(initial: ConversationDetail | undefined) {
+  const router = useRouter();
+  const [messages, setMessages] = useState<Message[]>(initial?.messages ?? []);
+  const [pending, setPending] = useState<PendingTurn>();
+  const [failure, setFailure] = useState('');
+  const conversationId = useRef(initial?.id);
+  const running = useRef<AbortController>(undefined);
+  const mounted = useRef(true);
+
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+      running.current?.abort();
+    };
+  }, []);
+
+  /** Gets the messages as the API saved them, which it does shortly after an answer is cut off. */
+  async function reload(id: string) {
+    for (let attempt = 0; attempt < 10; attempt++) {
+      const saved = ConversationDetail.parse(await apiRequest('GET', `/conversations/${id}`));
+      if (saved.messages.length > messages.length) {
+        setMessages(saved.messages);
+        return;
+      }
+      await pause(200);
+    }
+  }
+
+  /** Returns whether the question was accepted. If not, `failure` says why. */
+  async function ask(question: string, documentIds: string[] | undefined): Promise<boolean> {
+    const controller = new AbortController();
+    running.current = controller;
+    setFailure('');
+    setPending({ question, step: 'searching', content: '', citations: [] });
+
+    let started = false;
+    let answer: Message | undefined;
+    try {
+      conversationId.current ??= Conversation.parse(await apiRequest('POST', '/conversations')).id;
+      const id = conversationId.current;
+      const { signal } = controller;
+      try {
+        for await (const event of askQuestion(id, { content: question, documentIds, signal })) {
+          started = true;
+          if (event.type === 'done') answer = event.message;
+          else setPending((turn) => turn && apply(turn, event));
+        }
+      } catch (err) {
+        if (!signal.aborted && !started) throw err;
+      }
+      // The page is gone, and with it the need to show anything.
+      if (!mounted.current) return true;
+
+      if (answer) {
+        const asked: Message = {
+          id: `question-${answer.id}`,
+          role: 'user',
+          content: question,
+          status: null,
+          createdAt: answer.createdAt,
+          citations: [],
+        };
+        setMessages([...messages, asked, answer]);
+      } else {
+        await reload(id);
+      }
+      if (!initial) router.replace(`/app/chat/${id}`);
+      // For the list of conversations, which is now in a different order.
+      router.refresh();
+      return true;
+    } catch (err) {
+      setFailure(errorMessage(err));
+      return started;
+    } finally {
+      setPending(undefined);
+    }
+  }
+
+  return { messages, pending, failure, ask, stop: () => running.current?.abort() };
+}

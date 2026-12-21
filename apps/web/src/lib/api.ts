@@ -26,37 +26,54 @@ const unreachable = () =>
     message: 'Could not reach the server. Check your connection and try again.',
   });
 
-function parseResponse(status: number, text: string): unknown {
-  let data: unknown;
+function parseJson(text: string): unknown {
   try {
-    data = JSON.parse(text);
+    return JSON.parse(text);
   } catch {
     // Empty responses, and error pages from something in front of the API.
+    return undefined;
   }
-  if (status >= 200 && status < 300) return data;
-
-  const failure = ApiError.safeParse(data);
-  const error = new ApiRequestError(failure.data?.error);
-  // The session ended while the page was open.
-  if (error.code === 'unauthenticated') loadPage('/login');
-  throw error;
 }
 
-/** Calls the API from the browser. */
-export async function apiRequest(
-  method: 'GET' | 'POST' | 'DELETE',
+/** The error to throw for the body of a failed response. */
+export function apiFailure(text: string): ApiRequestError {
+  const error = new ApiRequestError(ApiError.safeParse(parseJson(text)).data?.error);
+  // The session ended while the page was open.
+  if (error.code === 'unauthenticated') loadPage('/login');
+  return error;
+}
+
+function parseResponse(status: number, text: string): unknown {
+  if (status >= 200 && status < 300) return parseJson(text);
+  throw apiFailure(text);
+}
+
+type Method = 'GET' | 'POST' | 'PATCH' | 'DELETE';
+
+/** Sends a request from the browser and leaves the response to the caller. */
+export async function apiFetch(
+  method: Method,
   path: string,
-  body?: unknown,
-): Promise<unknown> {
-  let res: Response;
-  let text: string;
+  { body, signal }: { body?: unknown; signal?: AbortSignal } = {},
+): Promise<Response> {
   try {
-    res = await fetch(`/api${path}`, {
+    return await fetch(`/api${path}`, {
       method,
       credentials: 'include',
       headers: body === undefined ? undefined : { 'Content-Type': 'application/json' },
       body: body === undefined ? undefined : JSON.stringify(body),
+      signal,
     });
+  } catch {
+    throw unreachable();
+  }
+}
+
+/** Calls the API from the browser and returns the JSON it responds with. */
+export async function apiRequest(method: Method, path: string, body?: unknown): Promise<unknown> {
+  const res = await apiFetch(method, path, { body });
+  let text: string;
+  try {
     text = await res.text();
   } catch {
     throw unreachable();
