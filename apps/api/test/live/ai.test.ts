@@ -1,3 +1,4 @@
+import { readFile } from 'node:fs/promises';
 import { describe, expect, it } from 'vitest';
 import { createGemini } from '../../src/ai/gemini.js';
 import { createVoyage } from '../../src/ai/voyage.js';
@@ -53,6 +54,13 @@ describe('live services', { timeout: 300_000 }, () => {
     const pages = await gemini.extractPdfPages(pdf, [2]);
     expect([...pages.keys()]).toEqual([2]);
     expect(pages.get(2)).toContain('1,250');
+  });
+
+  it('Gemini reads a table on a scanned page', async () => {
+    const scan = await readFile(new URL('../fixtures/scanned-fares.pdf', import.meta.url));
+    const text = (await gemini.extractPdfPages(scan, [1])).get(1) ?? '';
+    expect(text).toMatch(/\|\s*Weekly pass\s*\|\s*\$21\.00\s*\|\s*\$28\.50\s*\|\s*\$41\.00\s*\|/);
+    expect(text).toContain('within 14 days');
   });
 
   /** The sentences of an answer, before they are checked. */
