@@ -1,13 +1,27 @@
 import { crc32 } from 'node:zlib';
 
-/** A valid PDF with one line of text on each page. */
-export function makePdf(pages: string[], trailer = ''): Buffer {
+export interface PdfText {
+  text: string;
+  x: number;
+  /** Distance from the top of the page, which is 612 by 792. */
+  y: number;
+  size?: number;
+}
+
+/** A valid PDF. A page is either one line of text or a list of positioned pieces. */
+export function makePdf(pages: (string | PdfText[])[], trailer = ''): Buffer {
   const objects = [
     '<< /Type /Catalog /Pages 2 0 R >>',
     `<< /Type /Pages /Count ${pages.length} /Kids [${pages.map((_, i) => `${4 + i * 2} 0 R`).join(' ')}] >>`,
     '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>',
-    ...pages.flatMap((text, i) => {
-      const content = `BT /F1 12 Tf 72 720 Td (${text}) Tj ET`;
+    ...pages.flatMap((page, i) => {
+      const texts = typeof page === 'string' ? [{ text: page, x: 72, y: 72 }] : page;
+      const content = texts
+        .map(({ text, x, y, size = 12 }: PdfText) => {
+          const escaped = text.replace(/[\\()]/g, (char) => `\\${char}`);
+          return `BT /F1 ${size} Tf ${x} ${792 - y} Td (${escaped}) Tj ET`;
+        })
+        .join('\n');
       return [
         `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents ${5 + i * 2} 0 R /Resources << /Font << /F1 3 0 R >> >> >>`,
         `<< /Length ${content.length} >>\nstream\n${content}\nendstream`,
@@ -72,13 +86,13 @@ function makeZip(files: Record<string, string>): Buffer {
   return Buffer.concat([...local, directory, end]);
 }
 
-/** A minimal Word document with one paragraph. */
-export function makeDocx(text: string): Buffer {
+/** A minimal Word document with one paragraph, or with the given body in WordprocessingML. */
+export function makeDocx(text: string, body = `<w:p><w:r><w:t>${text}</w:t></w:r></w:p>`): Buffer {
   const xml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
   const office = 'http://schemas.openxmlformats.org';
   return makeZip({
     '[Content_Types].xml': `${xml}<Types xmlns="${office}/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>`,
     '_rels/.rels': `${xml}<Relationships xmlns="${office}/package/2006/relationships"><Relationship Id="rId1" Type="${office}/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>`,
-    'word/document.xml': `${xml}<w:document xmlns:w="${office}/wordprocessingml/2006/main"><w:body><w:p><w:r><w:t>${text}</w:t></w:r></w:p></w:body></w:document>`,
+    'word/document.xml': `${xml}<w:document xmlns:w="${office}/wordprocessingml/2006/main"><w:body>${body}</w:body></w:document>`,
   });
 }
