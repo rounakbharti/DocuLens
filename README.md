@@ -62,7 +62,7 @@ The check proves that a quote is in the document. It does not prove that the sen
 
 Answers are streamed as server-sent events. Closing the page or pressing Stop ends the request to the model and keeps what was written so far. The last three answered questions of a conversation are passed along, so follow-up questions work.
 
-Each user can ask 10 questions a minute and 200 a day. When Voyage's rate limit is used up, a question is answered without reranking, or from the word search alone, instead of waiting. On an account without a payment method, expect about one reranked question a minute. If the main Gemini model is overloaded or slow, `gemini-3.5-flash-lite` takes over.
+Each user can ask 10 questions a minute and 200 a day. When Voyage's rate limit is used up, a question is answered without reranking. If the search by meaning would have to wait more than 20 seconds for it, only the word search is used. On an account without a payment method, expect about one reranked question a minute. If the main Gemini model is overloaded or slow, `gemini-3.5-flash-lite` takes over.
 
 ## Data isolation
 
