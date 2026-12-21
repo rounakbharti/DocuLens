@@ -4,13 +4,13 @@
 
 DocuLens lets you upload your own documents (PDF, DOCX, TXT and Markdown) and ask questions about them in plain language. Each answer cites the page and passage it came from, and when the documents don't contain an answer, DocuLens says so instead of guessing.
 
-> In active development. Accounts and private storage are in place; document upload and chat are being built next.
+> In active development. Accounts and the document library are in place; reading the documents and chat are being built next.
 
 ## Tech stack
 
 - **Web:** Next.js, React, Tailwind CSS
-- **API:** Express 5, Zod, Pino
-- **Database:** Postgres with pgvector, Drizzle ORM
+- **API:** Express 5, Zod, Multer, pdf.js, Pino
+- **Database:** Postgres with pgvector, Drizzle ORM, pg-boss for background jobs
 - **Tooling:** TypeScript, pnpm workspaces, Turborepo, Vitest, Testcontainers, Playwright, ESLint, Prettier
 
 ## Getting started
@@ -30,6 +30,10 @@ The web app runs at http://localhost:3000 and the API at http://localhost:4000. 
 ## Accounts
 
 Passwords are hashed with argon2id. A session is a random token in an `HttpOnly`, `SameSite=Lax` cookie, and the database stores only its hash, so logging out ends the session on the server too. The API accepts changes only from the web app's own origin and limits sign-up and login attempts by address and by email.
+
+## Documents
+
+PDF, DOCX, TXT and Markdown files up to 20 MB and 500 pages are accepted. The API checks the content of a file, not only its name, and refuses damaged or password-protected PDFs. Uploading a file again is detected, and a file with a known name can be added as a new version. The file and the job that processes it are saved in one transaction, so neither can exist without the other. Each user can store 50 documents and 200 MB.
 
 ## Data isolation
 
@@ -53,7 +57,7 @@ Every table is protected by Postgres row-level security. The API connects as `do
 
 To run only the tests that don't need Docker, use `pnpm --filter @doculens/api test:unit`.
 
-The browser tests use the same ports as `pnpm dev`, so stop it first. Before the first run, install the browser with `pnpm --filter @doculens/web exec playwright install chromium`.
+The browser tests use the same ports as `pnpm dev`. Stop it first, or set `WEB_ORIGIN` and `API_URL` to other local addresses. Before the first run, install the browser with `pnpm --filter @doculens/web exec playwright install chromium`.
 
 ## Project structure
 
