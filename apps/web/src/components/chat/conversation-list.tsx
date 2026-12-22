@@ -6,6 +6,7 @@ import { usePathname, useRouter } from 'next/navigation';
 import { useState, type FormEvent } from 'react';
 import { dangerButton, primaryButton, secondaryButton } from '@/components/button';
 import { Dialog } from '@/components/dialog';
+import { Icon } from '@/components/icons';
 import { Menu } from '@/components/menu';
 import { TextField } from '@/components/text-field';
 import { useToast } from '@/components/toasts';
@@ -96,7 +97,7 @@ function DeleteDialog({ conversation, onDone, onCancel }: EditDialogProps) {
     >
       <p>“{conversation.title}” and its answers will be removed. Your documents stay.</p>
       {failure && (
-        <p role="alert" className="mt-3 text-red-700">
+        <p role="alert" className="mt-3 text-danger">
           {failure}
         </p>
       )}
@@ -110,7 +111,7 @@ function Pending() {
   return (
     <span
       aria-hidden="true"
-      className={`size-2 shrink-0 rounded-full bg-stone-400 ${pending ? 'animate-pulse' : 'invisible'}`}
+      className={`size-2 shrink-0 rounded-full bg-faint ${pending ? 'animate-pulse' : 'invisible'}`}
     />
   );
 }
@@ -129,7 +130,7 @@ interface ListProps {
 function List({ conversations, onNavigate, onEdit }: ListProps) {
   const pathname = usePathname();
   if (conversations.length === 0) {
-    return <p className="px-3 py-2 text-sm text-stone-600">Your conversations will be here.</p>;
+    return <p className="px-3 py-2 text-sm text-muted">Your conversations will be here.</p>;
   }
   return (
     <ul className="space-y-0.5">
@@ -139,7 +140,7 @@ function List({ conversations, onNavigate, onEdit }: ListProps) {
         return (
           <li
             key={conversation.id}
-            className={`flex items-center rounded-lg text-stone-900 ${current ? 'bg-stone-100' : 'hover:bg-stone-50'}`}
+            className={`flex items-center rounded-lg transition-colors ${current ? 'bg-brand-soft font-medium text-brand-ink' : 'text-muted hover:bg-hover hover:text-ink'}`}
           >
             <Link
               href={href}
@@ -192,6 +193,7 @@ export function ConversationList({ conversations }: { conversations: Conversatio
 
   const newConversation = (className: string) => (
     <Link href="/app/chat" className={`${secondaryButton} py-2 ${className}`}>
+      <Icon name="plus" />
       New conversation
     </Link>
   );
@@ -200,7 +202,7 @@ export function ConversationList({ conversations }: { conversations: Conversatio
     <>
       <nav
         aria-label="Conversations"
-        className="hidden w-64 shrink-0 flex-col border-r border-stone-200 bg-white md:flex"
+        className="hidden w-64 shrink-0 flex-col border-r border-line bg-surface md:flex"
       >
         <div className="flex p-3">{newConversation('flex-1')}</div>
         <div className="min-h-0 flex-1 overflow-y-auto px-3 pb-3">
@@ -208,7 +210,7 @@ export function ConversationList({ conversations }: { conversations: Conversatio
         </div>
       </nav>
 
-      <div className="flex gap-2 border-b border-stone-200 bg-white px-4 py-2 md:hidden">
+      <div className="flex gap-2 border-b border-line bg-surface px-4 py-2 md:hidden">
         <button
           type="button"
           disabled={!ready}

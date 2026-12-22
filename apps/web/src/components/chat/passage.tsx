@@ -5,7 +5,7 @@ interface Range {
   end: number;
 }
 
-const markStyle = 'rounded-sm bg-amber-200 text-stone-900';
+const markStyle = 'rounded-sm bg-mark box-decoration-clone text-mark-ink';
 
 /** Where the quoted parts are. They are in order, and copied from the passage word for word. */
 function findQuote(text: string, quote: string | undefined): Range[] {
@@ -77,9 +77,9 @@ export function Passage({ text, quote }: PassageProps) {
         cell.text
       );
     return (
-      <div className="overflow-x-auto rounded-lg border border-stone-200">
-        <table className="w-full text-left text-stone-800">
-          <thead className="bg-stone-100">
+      <div className="overflow-x-auto rounded-lg border border-line">
+        <table className="w-full text-left text-ink">
+          <thead className="bg-hover">
             <tr>
               {header.map((cell) => (
                 <th key={cell.start} scope="col" className="px-3 py-2 align-bottom font-semibold">
@@ -88,9 +88,9 @@ export function Passage({ text, quote }: PassageProps) {
               ))}
             </tr>
           </thead>
-          <tbody className="divide-y divide-stone-200">
+          <tbody className="divide-y divide-line">
             {rows.map((row) => (
-              <tr key={row[0]?.start} className={row.some(isQuoted) ? 'bg-amber-50' : undefined}>
+              <tr key={row[0]?.start} className={row.some(isQuoted) ? 'bg-mark-soft' : undefined}>
                 {row.map((cell) => (
                   <td key={cell.start} className="px-3 py-2 align-top">
                     {content(cell)}
@@ -116,7 +116,7 @@ export function Passage({ text, quote }: PassageProps) {
     end = range.end;
   }
   return (
-    <div className="rounded-lg border border-stone-200 bg-stone-50 px-4 py-3 leading-7 whitespace-pre-wrap text-stone-800">
+    <div className="rounded-xl border border-line bg-sunken p-5 font-serif text-lg leading-8 whitespace-pre-wrap text-ink">
       {nodes}
       {text.slice(end)}
     </div>

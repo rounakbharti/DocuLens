@@ -1,6 +1,7 @@
 import type { Citation } from '@doculens/shared';
 import { primaryButton, secondaryButton } from '@/components/button';
 import { Dialog } from '@/components/dialog';
+import { Icon } from '@/components/icons';
 import { Passage } from './passage';
 
 interface CitationPanelProps {
@@ -14,12 +15,6 @@ interface CitationPanelProps {
 export function CitationPanel({ citation, related, onClose }: CitationPanelProps) {
   const { documentId, documentTitle, versionId, versionNo, page, quote, section, passage } =
     citation;
-  const details = [
-    versionNo !== null && `Version ${versionNo}`,
-    page !== null && `Page ${page}`,
-    section,
-  ].filter(Boolean);
-
   return (
     <Dialog
       title={documentTitle ?? 'Source deleted'}
@@ -34,6 +29,7 @@ export function CitationPanel({ citation, related, onClose }: CitationPanelProps
               rel="noreferrer"
               className={primaryButton}
             >
+              <Icon name="open" />
               {page === null ? 'Open original' : `Open original at page ${page}`}
             </a>
           )}
@@ -44,7 +40,15 @@ export function CitationPanel({ citation, related, onClose }: CitationPanelProps
       }
     >
       {related && <p className="mb-2 font-medium">This passage doesn’t answer your question.</p>}
-      {details.length > 0 && <p>{details.join(' · ')}</p>}
+      <p className="flex flex-wrap items-center gap-2 text-xs font-medium">
+        {page !== null && (
+          <span className="rounded-full bg-brand-soft px-2.5 py-1 text-brand-ink">Page {page}</span>
+        )}
+        {versionNo !== null && (
+          <span className="rounded-full bg-hover px-2.5 py-1">Version {versionNo}</span>
+        )}
+      </p>
+      {section && <p className="mt-3 text-faint">{section}</p>}
       {quote === null ? (
         <p className="mt-4">
           {documentId

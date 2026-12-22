@@ -53,7 +53,7 @@ export function ScopePicker({ documents, scope }: { documents: DocumentSummary[]
         aria-expanded={open}
         aria-controls={listId}
         onClick={() => setOpen(!open)}
-        className="block max-w-full truncate rounded-lg px-2 py-1.5 text-sm text-stone-600 hover:bg-stone-100 hover:text-stone-900 focus-visible:outline-2 focus-visible:outline-stone-900"
+        className="block max-w-full truncate rounded-lg px-2 py-1.5 text-sm text-muted hover:bg-hover hover:text-ink focus-visible:outline-2 focus-visible:outline-brand"
       >
         Searching: <span className="font-medium">{label}</span>
       </button>
@@ -61,23 +61,20 @@ export function ScopePicker({ documents, scope }: { documents: DocumentSummary[]
         id={listId}
         hidden={!open}
         tabIndex={-1}
-        className="absolute bottom-full left-0 z-10 mb-1 max-h-72 w-72 overflow-y-auto rounded-lg border border-stone-200 bg-white p-2 text-sm shadow-lg focus:outline-none"
+        className="absolute bottom-full left-0 z-10 mb-1 max-h-72 w-72 overflow-y-auto rounded-lg border border-line bg-surface p-2 text-sm shadow-lg focus:outline-none"
       >
         <legend className="sr-only">Documents to search</legend>
-        <label className="flex items-center gap-2 rounded px-2 py-1.5 hover:bg-stone-100">
+        <label className="flex items-center gap-2 rounded px-2 py-1.5 hover:bg-hover">
           <input
             type="checkbox"
             checked={selected.length === 0}
             onChange={() => setSelected([])}
-            className="accent-stone-900"
+            className="accent-brand"
           />
           All documents
         </label>
         {documents.map(({ id, title }) => (
-          <label
-            key={id}
-            className="flex items-center gap-2 rounded px-2 py-1.5 hover:bg-stone-100"
-          >
+          <label key={id} className="flex items-center gap-2 rounded px-2 py-1.5 hover:bg-hover">
             <input
               type="checkbox"
               checked={selected.includes(id)}
@@ -88,7 +85,7 @@ export function ScopePicker({ documents, scope }: { documents: DocumentSummary[]
                     : selected.filter((other) => other !== id),
                 )
               }
-              className="accent-stone-900"
+              className="accent-brand"
             />
             <span className="truncate">{title}</span>
           </label>
