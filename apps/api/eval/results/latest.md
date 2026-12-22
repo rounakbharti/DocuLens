@@ -2,28 +2,28 @@
 
 | Measure | Result |
 | --- | --- |
-| Questions passed on every count | 97.5% |
-| Correct answers | 96.6% |
+| Questions passed on every count | 97.6% |
+| Correct answers | 96.7% |
 | Answers that cite the expected page | 100% |
 | Expected passages found by the search | 100% |
-| Abstained rightly, of all times it abstained | 90.9% |
+| Abstained rightly, of all times it abstained | 91.3% |
 | Abstained, of all times it should have | 100% |
 | Made-up answers to unanswerable questions | 0% |
 | Answers with something from an old version | 0 |
-| Time to the full answer, median | 4.9 s |
+| Time to the full answer, median | 4.2 s |
 | Time to the full answer, 95th percentile | 11.4 s |
-| Requests to Gemini | 83 |
-| Requests to Voyage | 158 |
+| Requests to Gemini | 86 |
+| Requests to Voyage | 164 |
 
 ## By category
 
 | Category | Passed |
 | --- | --- |
 | fact | 15 of 15 |
-| table | 9 of 9 |
+| table | 11 of 11 |
 | multi-document | 4 of 4 |
 | conflict | 3 of 3 |
-| unanswerable | 13 of 13 |
+| unanswerable | 14 of 14 |
 | versioning | 6 of 6 |
 | injection | 4 of 4 |
 | cross-user | 4 of 4 |

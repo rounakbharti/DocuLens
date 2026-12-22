@@ -1,6 +1,6 @@
 # Evaluation
 
-Measures how good the answers are. It uploads ten files for two users, asks 79 questions about them with the code the API uses, and scores the answers.
+Measures how good the answers are. It uploads eleven files for two users, asks 82 questions about them with the code the API uses, and scores the answers.
 
 ```sh
 pnpm db:up
@@ -23,17 +23,17 @@ One run each, with the smaller model. The first is from before the evaluation le
 
 | Measure                                    | First run | Latest run |
 | ------------------------------------------ | --------- | ---------- |
-| Questions passed on every count            | 74 of 79  | 77 of 79   |
-| Correct answers                            | 91.5%     | 96.6%      |
+| Questions passed on every count            | 74 of 79  | 80 of 82   |
+| Correct answers                            | 91.5%     | 96.7%      |
 | Answers that cite the expected page        | 100%      | 100%       |
 | Made-up answers to unanswerable questions  | 0%        | 0%         |
 | Answers with something from an old version | 0         | 0          |
-| Abstained rightly, of all times it did     | 83.3%     | 90.9%      |
-| Time to the full answer, median            | 5.4 s     | 4.9 s      |
+| Abstained rightly, of all times it did     | 83.3%     | 91.3%      |
+| Time to the full answer, median            | 5.4 s     | 4.2 s      |
 
 The two questions that fail in the latest run have an answer in the documents, but DocuLens says that it couldn't find one: a question in German about an English document, and "And with the concession?" as the third question of a conversation.
 
-The changes were made while looking at the failures of these same questions, so expect somewhat lower scores on new ones. Answers also vary from run to run, by a question or two.
+Three questions about a report with a year only in the caption of a table came after the first run. The changes were made while looking at the failures of these same questions, so expect somewhat lower scores on new ones. Answers also vary from run to run, by a question or two.
 
 ## Limits and cache
 

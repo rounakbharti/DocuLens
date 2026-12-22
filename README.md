@@ -156,20 +156,20 @@ The details, such as limits, retries, quotas and how numbers are compared, are i
 
 ## Quality
 
-`pnpm eval` asks the real pipeline 79 questions about ten made-up files: facts, table cells, scans, follow-ups, conflicting documents, old versions, planted instructions, other users' files, and questions that have no answer.
+`pnpm eval` asks the real pipeline 82 questions about eleven made-up files: facts, table cells, scans, follow-ups, conflicting documents, old versions, planted instructions, other users' files, and questions that have no answer.
 
 | Measure                                    | Result                   |
 | ------------------------------------------ | ------------------------ |
-| Questions passed on every count            | **77 of 79** (97.5%)     |
-| Correct answers                            | **96.6%**                |
+| Questions passed on every count            | **80 of 82** (97.6%)     |
+| Correct answers                            | **96.7%**                |
 | Answers that cite the expected page        | **100%**                 |
 | Made-up answers to unanswerable questions  | **0**                    |
 | Answers with something from an old version | **0**                    |
-| Time to the full answer                    | 4.9 s median, 11.4 s p95 |
+| Time to the full answer                    | 4.2 s median, 11.4 s p95 |
 
 Both misses were “I couldn't find this” although the answer was there. I improved the app while looking at these same questions, so expect somewhat lower scores on new ones. The questions, the scoring and the results are in [apps/api/eval](apps/api/eval/README.md).
 
-**317 unit and integration tests**, the latter against a real Postgres, cover user isolation, deletion, versions, extraction and the quote check. **25 browser tests** go through the app as a user would, and check accessibility and the browser console in both themes. CI runs all of them, plus a search for secrets in the whole history.
+**322 unit and integration tests**, the latter against a real Postgres, cover user isolation, deletion, versions, extraction and the quote check. **25 browser tests** go through the app as a user would, and check accessibility and the browser console in both themes. CI runs all of them, plus a search for secrets in the whole history.
 
 ## Decisions and trade-offs
 

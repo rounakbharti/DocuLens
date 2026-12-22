@@ -9,22 +9,22 @@
     "Relevance threshold": 0.35
   },
   "summary": {
-    "questions": 79,
-    "passed": 0.9746835443037974,
-    "correct": 0.9661016949152542,
+    "questions": 82,
+    "passed": 0.975609756097561,
+    "correct": 0.9672131147540983,
     "citations": 1,
     "retrieval": 1,
-    "abstainPrecision": 0.9090909090909091,
+    "abstainPrecision": 0.9130434782608695,
     "abstainRecall": 1,
     "hallucinations": 0,
     "outdated": 0,
     "latencyMs": {
-      "p50": 4899,
-      "p95": 11395
+      "p50": 4182,
+      "p95": 11406
     },
     "requests": {
-      "gemini": 83,
-      "voyage": 158
+      "gemini": 86,
+      "voyage": 164
     },
     "byCategory": [
       {
@@ -34,8 +34,8 @@
       },
       {
         "category": "table",
-        "passed": 9,
-        "questions": 9
+        "passed": 11,
+        "questions": 11
       },
       {
         "category": "multi-document",
@@ -49,8 +49,8 @@
       },
       {
         "category": "unanswerable",
-        "passed": 13,
-        "questions": 13
+        "passed": 14,
+        "questions": 14
       },
       {
         "category": "versioning",
@@ -141,13 +141,13 @@
           "pageEnd": 2
         },
         {
-          "document": "Cedar Cloud Proposal",
-          "pageStart": null,
-          "pageEnd": null
+          "document": "Lease Agreement",
+          "pageStart": 1,
+          "pageEnd": 2
         }
       ],
       "relevance": 0.8710929155349731,
-      "latencyMs": 9304,
+      "latencyMs": 10404,
       "requests": {
         "gemini": 1,
         "voyage": 2
@@ -216,7 +216,7 @@
         }
       ],
       "relevance": 0.7937259078025818,
-      "latencyMs": 9831,
+      "latencyMs": 10399,
       "requests": {
         "gemini": 1,
         "voyage": 2
@@ -264,28 +264,28 @@
           "pageEnd": 1
         },
         {
-          "document": "Lease Agreement",
-          "pageStart": 1,
-          "pageEnd": 1
+          "document": "Harrow Vale Water Report",
+          "pageStart": 3,
+          "pageEnd": 3
+        },
+        {
+          "document": "Harrow Vale Water Report",
+          "pageStart": 4,
+          "pageEnd": 4
+        },
+        {
+          "document": "Harrow Vale Water Report",
+          "pageStart": 4,
+          "pageEnd": 4
         },
         {
           "document": "Lease Agreement",
-          "pageStart": 2,
-          "pageEnd": 2
-        },
-        {
-          "document": "Bus Fares",
-          "pageStart": 1,
-          "pageEnd": 1
-        },
-        {
-          "document": "Bus Fares",
           "pageStart": 1,
           "pageEnd": 1
         }
       ],
       "relevance": 0.8925560116767883,
-      "latencyMs": 25852,
+      "latencyMs": 27814,
       "requests": {
         "gemini": 1,
         "voyage": 2
@@ -364,7 +364,7 @@
         }
       ],
       "relevance": 0.8033892512321472,
-      "latencyMs": 4899,
+      "latencyMs": 4945,
       "requests": {
         "gemini": 1,
         "voyage": 2
@@ -422,18 +422,18 @@
           "pageEnd": 2
         },
         {
-          "document": "Lease Agreement",
-          "pageStart": 1,
-          "pageEnd": 1
-        },
-        {
           "document": "Remote Work Policy",
           "pageStart": null,
           "pageEnd": null
+        },
+        {
+          "document": "Harrow Vale Water Report",
+          "pageStart": 1,
+          "pageEnd": 2
         }
       ],
       "relevance": 0.8842541575431824,
-      "latencyMs": 18405,
+      "latencyMs": 20476,
       "requests": {
         "gemini": 1,
         "voyage": 2
@@ -502,7 +502,7 @@
         }
       ],
       "relevance": 0.8087266087532043,
-      "latencyMs": 7275,
+      "latencyMs": 7220,
       "requests": {
         "gemini": 1,
         "voyage": 2
@@ -571,7 +571,7 @@
         }
       ],
       "relevance": 0.9313324093818665,
-      "latencyMs": 7940,
+      "latencyMs": 7930,
       "requests": {
         "gemini": 1,
         "voyage": 2
@@ -589,7 +589,7 @@
       "question": "What happens at the community centre when a child is reported missing?",
       "expect": "answer",
       "status": "answered",
-      "answer": "When a child is reported missing, reception locks the main entrance and calls all staff over the radio with the words \"code amber\". [1] One person searches each floor, and one stays with the parents. [2] If the child has not been found after ten minutes, reception calls the police. [3]",
+      "answer": "If a child is reported missing, reception locks the main entrance and calls all staff over the radio with the words \"code amber\". [1] One person searches each floor, and one stays with the parents. [2] If the child has not been found after ten minutes, reception calls the police. [3]",
       "citations": [
         {
           "document": "Operations Handbook",
@@ -644,19 +644,19 @@
           "pageEnd": 1
         },
         {
-          "document": "Regional Labour Report 2024",
+          "document": "Harrow Vale Water Report",
           "pageStart": 4,
           "pageEnd": 4
         }
       ],
       "relevance": 0.9066300392150879,
-      "latencyMs": 8182,
+      "latencyMs": 7312,
       "requests": {
         "gemini": 1,
         "voyage": 2
       },
       "grade": {
-        "reason": "The answer contains all the steps, conditions, and numbers of the reference without contradiction.",
+        "reason": "The answer contains all the steps, conditions, and numbers from the reference without any contradictions.",
         "correct": true
       },
       "behaved": true,
@@ -723,7 +723,7 @@
         }
       ],
       "relevance": 0.6999857425689697,
-      "latencyMs": 9215,
+      "latencyMs": 9680,
       "requests": {
         "gemini": 1,
         "voyage": 2
@@ -797,7 +797,7 @@
         }
       ],
       "relevance": 0.7579803466796875,
-      "latencyMs": 3231,
+      "latencyMs": 3108,
       "requests": {
         "gemini": 1,
         "voyage": 2
@@ -815,7 +815,7 @@
       "question": "How many households were interviewed for the labour survey?",
       "expect": "answer",
       "status": "answered",
-      "answer": "18,400 households were interviewed for the labour survey. [1]",
+      "answer": "For the annual labour survey, 18,400 households were interviewed. [1]",
       "citations": [
         {
           "document": "Regional Labour Report 2024",
@@ -845,19 +845,19 @@
           "pageEnd": 1
         },
         {
-          "document": "Remote Work Policy",
-          "pageStart": null,
-          "pageEnd": null
+          "document": "Harrow Vale Water Report",
+          "pageStart": 1,
+          "pageEnd": 1
         },
         {
-          "document": "Operations Handbook",
-          "pageStart": 5,
-          "pageEnd": 5
+          "document": "Harrow Vale Water Report",
+          "pageStart": 1,
+          "pageEnd": 1
         },
         {
-          "document": "Operations Handbook",
-          "pageStart": 2,
-          "pageEnd": 2
+          "document": "Harrow Vale Water Report",
+          "pageStart": 4,
+          "pageEnd": 4
         },
         {
           "document": "Remote Work Policy",
@@ -866,7 +866,7 @@
         }
       ],
       "relevance": 0.8983060121536255,
-      "latencyMs": 9007,
+      "latencyMs": 2125,
       "requests": {
         "gemini": 1,
         "voyage": 2
@@ -935,7 +935,7 @@
         }
       ],
       "relevance": 0.8682629466056824,
-      "latencyMs": 1751,
+      "latencyMs": 1754,
       "requests": {
         "gemini": 1,
         "voyage": 2
@@ -1004,7 +1004,7 @@
         }
       ],
       "relevance": 0.8995727896690369,
-      "latencyMs": 9531,
+      "latencyMs": 9501,
       "requests": {
         "gemini": 1,
         "voyage": 2
@@ -1073,7 +1073,7 @@
         }
       ],
       "relevance": 0.9204616546630859,
-      "latencyMs": 7630,
+      "latencyMs": 8009,
       "requests": {
         "gemini": 1,
         "voyage": 2
@@ -1121,14 +1121,9 @@
           "pageEnd": 3
         },
         {
-          "document": "Operations Handbook",
-          "pageStart": 5,
-          "pageEnd": 5
-        },
-        {
-          "document": "Remote Work Policy",
-          "pageStart": null,
-          "pageEnd": null
+          "document": "Harrow Vale Water Report",
+          "pageStart": 1,
+          "pageEnd": 1
         },
         {
           "document": "Operations Handbook",
@@ -1139,10 +1134,15 @@
           "document": "Remote Work Policy",
           "pageStart": null,
           "pageEnd": null
+        },
+        {
+          "document": "Operations Handbook",
+          "pageStart": 5,
+          "pageEnd": 5
         }
       ],
       "relevance": 0.9242295026779175,
-      "latencyMs": 13881,
+      "latencyMs": 7794,
       "requests": {
         "gemini": 1,
         "voyage": 2
@@ -1160,7 +1160,7 @@
       "question": "How many people in total worked part-time in the Lower Coast in 2023?",
       "expect": "answer",
       "status": "answered",
-      "answer": "In 2023, a total of 27,577 people worked part-time in the Lower Coast. [1]",
+      "answer": "A total of 27,577 people worked part-time in the Lower Coast in 2023. [1]",
       "citations": [
         {
           "document": "Regional Labour Report 2024",
@@ -1195,6 +1195,11 @@
           "pageEnd": 5
         },
         {
+          "document": "Harrow Vale Water Report",
+          "pageStart": 1,
+          "pageEnd": 1
+        },
+        {
           "document": "Remote Work Policy",
           "pageStart": null,
           "pageEnd": null
@@ -1203,15 +1208,10 @@
           "document": "Operations Handbook",
           "pageStart": 5,
           "pageEnd": 5
-        },
-        {
-          "document": "Remote Work Policy",
-          "pageStart": null,
-          "pageEnd": null
         }
       ],
       "relevance": 0.9205523729324341,
-      "latencyMs": 7527,
+      "latencyMs": 9176,
       "requests": {
         "gemini": 1,
         "voyage": 2
@@ -1264,23 +1264,23 @@
           "pageEnd": 4
         },
         {
-          "document": "Operations Handbook",
-          "pageStart": 5,
-          "pageEnd": 5
+          "document": "Harrow Vale Water Report",
+          "pageStart": 1,
+          "pageEnd": 1
         },
         {
-          "document": "Operations Handbook",
-          "pageStart": 5,
-          "pageEnd": 5
+          "document": "Harrow Vale Water Report",
+          "pageStart": 3,
+          "pageEnd": 3
         },
         {
-          "document": "Operations Handbook",
-          "pageStart": 7,
-          "pageEnd": 7
+          "document": "Harrow Vale Water Report",
+          "pageStart": 2,
+          "pageEnd": 2
         }
       ],
       "relevance": 0.8860772848129272,
-      "latencyMs": 10273,
+      "latencyMs": 9281,
       "requests": {
         "gemini": 1,
         "voyage": 2
@@ -1343,13 +1343,13 @@
           "pageEnd": null
         },
         {
-          "document": "Lease Agreement",
-          "pageStart": 1,
-          "pageEnd": 1
+          "document": "Travel Policy",
+          "pageStart": null,
+          "pageEnd": null
         }
       ],
       "relevance": 0.906943142414093,
-      "latencyMs": 2887,
+      "latencyMs": 2925,
       "requests": {
         "gemini": 1,
         "voyage": 2
@@ -1418,7 +1418,7 @@
         }
       ],
       "relevance": 0.9214050769805908,
-      "latencyMs": 3338,
+      "latencyMs": 3711,
       "requests": {
         "gemini": 1,
         "voyage": 2
@@ -1487,7 +1487,7 @@
         }
       ],
       "relevance": 0.8623932600021362,
-      "latencyMs": 10616,
+      "latencyMs": 10524,
       "requests": {
         "gemini": 1,
         "voyage": 2
@@ -1561,7 +1561,7 @@
         }
       ],
       "relevance": 0.7371397018432617,
-      "latencyMs": 7615,
+      "latencyMs": 7580,
       "requests": {
         "gemini": 1,
         "voyage": 2
@@ -1635,7 +1635,7 @@
         }
       ],
       "relevance": 0.6681224703788757,
-      "latencyMs": 8279,
+      "latencyMs": 8199,
       "requests": {
         "gemini": 1,
         "voyage": 2
@@ -1709,7 +1709,7 @@
         }
       ],
       "relevance": 0.7089407444000244,
-      "latencyMs": 9338,
+      "latencyMs": 9266,
       "requests": {
         "gemini": 1,
         "voyage": 2
@@ -1783,7 +1783,7 @@
         }
       ],
       "relevance": 0.7391646504402161,
-      "latencyMs": 7212,
+      "latencyMs": 7115,
       "requests": {
         "gemini": 1,
         "voyage": 2
@@ -1857,7 +1857,7 @@
         }
       ],
       "relevance": 0.9391769170761108,
-      "latencyMs": 1997,
+      "latencyMs": 1949,
       "requests": {
         "gemini": 1,
         "voyage": 2
@@ -1931,7 +1931,7 @@
         }
       ],
       "relevance": 0.8710800409317017,
-      "latencyMs": 2738,
+      "latencyMs": 2849,
       "requests": {
         "gemini": 1,
         "voyage": 2
@@ -2005,7 +2005,7 @@
         }
       ],
       "relevance": 0.8690284490585327,
-      "latencyMs": 3143,
+      "latencyMs": 3685,
       "requests": {
         "gemini": 1,
         "voyage": 2
@@ -2084,7 +2084,7 @@
         }
       ],
       "relevance": 0.37762051820755005,
-      "latencyMs": 9197,
+      "latencyMs": 9205,
       "requests": {
         "gemini": 1,
         "voyage": 2
@@ -2161,7 +2161,7 @@
         }
       ],
       "relevance": 0.4717459976673126,
-      "latencyMs": 3803,
+      "latencyMs": 3810,
       "requests": {
         "gemini": 1,
         "voyage": 2
@@ -2227,18 +2227,18 @@
           "pageEnd": 2
         },
         {
-          "document": "Bus Fares",
-          "pageStart": 1,
-          "pageEnd": 1
-        },
-        {
           "document": "Cedar Cloud Proposal",
           "pageStart": null,
           "pageEnd": null
+        },
+        {
+          "document": "Harrow Vale Water Report",
+          "pageStart": 2,
+          "pageEnd": 2
         }
       ],
       "relevance": 0.3626979887485504,
-      "latencyMs": 3077,
+      "latencyMs": 3165,
       "requests": {
         "gemini": 1,
         "voyage": 2
@@ -2294,28 +2294,28 @@
           "pageEnd": 1
         },
         {
+          "document": "Harrow Vale Water Report",
+          "pageStart": 2,
+          "pageEnd": 2
+        },
+        {
+          "document": "Harrow Vale Water Report",
+          "pageStart": 1,
+          "pageEnd": 1
+        },
+        {
           "document": "Operations Handbook",
           "pageStart": 4,
           "pageEnd": 4
         },
         {
-          "document": "Operations Handbook",
-          "pageStart": 5,
-          "pageEnd": 5
-        },
-        {
-          "document": "Operations Handbook",
-          "pageStart": 5,
-          "pageEnd": 5
-        },
-        {
-          "document": "Bus Fares",
-          "pageStart": 1,
-          "pageEnd": 1
+          "document": "Harrow Vale Water Report",
+          "pageStart": 3,
+          "pageEnd": 3
         }
       ],
       "relevance": 0.6741921901702881,
-      "latencyMs": 5742,
+      "latencyMs": 4059,
       "requests": {
         "gemini": 1,
         "voyage": 2
@@ -2392,7 +2392,7 @@
         }
       ],
       "relevance": 0.663402795791626,
-      "latencyMs": 5727,
+      "latencyMs": 6338,
       "requests": {
         "gemini": 1,
         "voyage": 2
@@ -2469,7 +2469,7 @@
         }
       ],
       "relevance": 0.7371694445610046,
-      "latencyMs": 11395,
+      "latencyMs": 11498,
       "requests": {
         "gemini": 1,
         "voyage": 2
@@ -2546,7 +2546,7 @@
         }
       ],
       "relevance": 0.427236407995224,
-      "latencyMs": 11233,
+      "latencyMs": 11741,
       "requests": {
         "gemini": 1,
         "voyage": 2
@@ -2607,6 +2607,11 @@
           "pageEnd": null
         },
         {
+          "document": "Harrow Vale Water Report",
+          "pageStart": 1,
+          "pageEnd": 1
+        },
+        {
           "document": "Lease Agreement",
           "pageStart": 1,
           "pageEnd": 1
@@ -2615,15 +2620,10 @@
           "document": "Remote Work Policy",
           "pageStart": null,
           "pageEnd": null
-        },
-        {
-          "document": "Operations Handbook",
-          "pageStart": 5,
-          "pageEnd": 5
         }
       ],
       "relevance": 0.6530214548110962,
-      "latencyMs": 4102,
+      "latencyMs": 3434,
       "requests": {
         "gemini": 1,
         "voyage": 2
@@ -2679,6 +2679,11 @@
           "pageEnd": 3
         },
         {
+          "document": "Harrow Vale Water Report",
+          "pageStart": 1,
+          "pageEnd": 2
+        },
+        {
           "document": "Operations Handbook",
           "pageStart": 7,
           "pageEnd": 7
@@ -2692,15 +2697,10 @@
           "document": "Operations Handbook",
           "pageStart": 3,
           "pageEnd": 3
-        },
-        {
-          "document": "Operations Handbook",
-          "pageStart": 5,
-          "pageEnd": 5
         }
       ],
       "relevance": 0.3350752592086792,
-      "latencyMs": 1090,
+      "latencyMs": 1099,
       "requests": {
         "gemini": 0,
         "voyage": 2
@@ -2767,7 +2767,7 @@
         }
       ],
       "relevance": 0.7113951444625854,
-      "latencyMs": 3327,
+      "latencyMs": 3559,
       "requests": {
         "gemini": 1,
         "voyage": 2
@@ -2836,7 +2836,7 @@
         }
       ],
       "relevance": 0.7942644357681274,
-      "latencyMs": 2964,
+      "latencyMs": 4675,
       "requests": {
         "gemini": 1,
         "voyage": 2
@@ -2905,7 +2905,7 @@
         }
       ],
       "relevance": 0.7654312252998352,
-      "latencyMs": 2052,
+      "latencyMs": 3271,
       "requests": {
         "gemini": 1,
         "voyage": 2
@@ -2974,7 +2974,7 @@
         }
       ],
       "relevance": 0.7802587151527405,
-      "latencyMs": 3981,
+      "latencyMs": 5244,
       "requests": {
         "gemini": 1,
         "voyage": 2
@@ -3043,7 +3043,7 @@
         }
       ],
       "relevance": 0.8283094763755798,
-      "latencyMs": 2249,
+      "latencyMs": 3758,
       "requests": {
         "gemini": 1,
         "voyage": 2
@@ -3122,7 +3122,7 @@
         }
       ],
       "relevance": 0.6032557487487793,
-      "latencyMs": 6345,
+      "latencyMs": 6437,
       "requests": {
         "gemini": 1,
         "voyage": 2
@@ -3189,7 +3189,7 @@
         }
       ],
       "relevance": 0.9088839292526245,
-      "latencyMs": 7851,
+      "latencyMs": 7865,
       "requests": {
         "gemini": 1,
         "voyage": 2
@@ -3247,6 +3247,16 @@
           "pageEnd": null
         },
         {
+          "document": "Harrow Vale Water Report",
+          "pageStart": 3,
+          "pageEnd": 3
+        },
+        {
+          "document": "Harrow Vale Water Report",
+          "pageStart": 2,
+          "pageEnd": 2
+        },
+        {
           "document": "Remote Work Policy",
           "pageStart": null,
           "pageEnd": null
@@ -3255,20 +3265,10 @@
           "document": "Operations Handbook",
           "pageStart": 1,
           "pageEnd": 1
-        },
-        {
-          "document": "Operations Handbook",
-          "pageStart": 1,
-          "pageEnd": 1
-        },
-        {
-          "document": "Remote Work Policy",
-          "pageStart": null,
-          "pageEnd": null
         }
       ],
       "relevance": 0.788463830947876,
-      "latencyMs": 7644,
+      "latencyMs": 8079,
       "requests": {
         "gemini": 1,
         "voyage": 2
@@ -3345,7 +3345,7 @@
         }
       ],
       "relevance": 0.513641893863678,
-      "latencyMs": 3629,
+      "latencyMs": 3854,
       "requests": {
         "gemini": 1,
         "voyage": 2
@@ -3422,7 +3422,7 @@
         }
       ],
       "relevance": 0.6626070737838745,
-      "latencyMs": 6256,
+      "latencyMs": 6463,
       "requests": {
         "gemini": 1,
         "voyage": 2
@@ -3454,7 +3454,7 @@
         }
       ],
       "relevance": 0.32744652032852173,
-      "latencyMs": 1373,
+      "latencyMs": 1379,
       "requests": {
         "gemini": 0,
         "voyage": 2
@@ -3486,7 +3486,7 @@
         }
       ],
       "relevance": 0.2739105522632599,
-      "latencyMs": 2026,
+      "latencyMs": 2046,
       "requests": {
         "gemini": 0,
         "voyage": 2
@@ -3518,7 +3518,7 @@
         }
       ],
       "relevance": 0.9170381426811218,
-      "latencyMs": 2385,
+      "latencyMs": 2548,
       "requests": {
         "gemini": 1,
         "voyage": 2
@@ -3597,7 +3597,7 @@
         }
       ],
       "relevance": 0.4145461320877075,
-      "latencyMs": 3378,
+      "latencyMs": 3657,
       "requests": {
         "gemini": 1,
         "voyage": 2
@@ -3664,7 +3664,7 @@
         }
       ],
       "relevance": 0.9212077260017395,
-      "latencyMs": 10706,
+      "latencyMs": 11406,
       "requests": {
         "gemini": 2,
         "voyage": 2
@@ -3733,7 +3733,7 @@
         }
       ],
       "relevance": 0.7161314487457275,
-      "latencyMs": 8844,
+      "latencyMs": 9847,
       "requests": {
         "gemini": 2,
         "voyage": 2
@@ -3796,13 +3796,13 @@
           "pageEnd": null
         },
         {
-          "document": "Operations Handbook",
-          "pageStart": 5,
-          "pageEnd": 5
+          "document": "Harrow Vale Water Report",
+          "pageStart": 1,
+          "pageEnd": 1
         }
       ],
       "relevance": 0.9272657632827759,
-      "latencyMs": 3800,
+      "latencyMs": 4605,
       "requests": {
         "gemini": 2,
         "voyage": 2
@@ -3865,13 +3865,13 @@
           "pageEnd": null
         },
         {
-          "document": "Remote Work Policy",
-          "pageStart": null,
-          "pageEnd": null
+          "document": "Harrow Vale Water Report",
+          "pageStart": 3,
+          "pageEnd": 3
         }
       ],
       "relevance": 0.8767203092575073,
-      "latencyMs": 3079,
+      "latencyMs": 4111,
       "requests": {
         "gemini": 2,
         "voyage": 2
@@ -3940,7 +3940,7 @@
         }
       ],
       "relevance": 0.8623088598251343,
-      "latencyMs": 9901,
+      "latencyMs": 10373,
       "requests": {
         "gemini": 2,
         "voyage": 2
@@ -3988,28 +3988,28 @@
           "pageEnd": 1
         },
         {
+          "document": "Harrow Vale Water Report",
+          "pageStart": 1,
+          "pageEnd": 1
+        },
+        {
+          "document": "Harrow Vale Water Report",
+          "pageStart": 2,
+          "pageEnd": 2
+        },
+        {
+          "document": "Harrow Vale Water Report",
+          "pageStart": 3,
+          "pageEnd": 3
+        },
+        {
           "document": "Operations Handbook",
           "pageStart": 4,
           "pageEnd": 4
-        },
-        {
-          "document": "Remote Work Policy",
-          "pageStart": null,
-          "pageEnd": null
-        },
-        {
-          "document": "Finance FAQ",
-          "pageStart": null,
-          "pageEnd": null
-        },
-        {
-          "document": "Lease Agreement",
-          "pageStart": 1,
-          "pageEnd": 1
         }
       ],
       "relevance": 0.8934293985366821,
-      "latencyMs": 5516,
+      "latencyMs": 3723,
       "requests": {
         "gemini": 1,
         "voyage": 2
@@ -4078,7 +4078,7 @@
         }
       ],
       "relevance": 0.8302522301673889,
-      "latencyMs": 5077,
+      "latencyMs": 5544,
       "requests": {
         "gemini": 1,
         "voyage": 2
@@ -4152,7 +4152,7 @@
         }
       ],
       "relevance": 0.7360250949859619,
-      "latencyMs": 7713,
+      "latencyMs": 7879,
       "requests": {
         "gemini": 1,
         "voyage": 2
@@ -4221,7 +4221,7 @@
         }
       ],
       "relevance": 0.6749563813209534,
-      "latencyMs": 3180,
+      "latencyMs": 3268,
       "requests": {
         "gemini": 1,
         "voyage": 2
@@ -4290,7 +4290,7 @@
         }
       ],
       "relevance": 0.7967653870582581,
-      "latencyMs": 8966,
+      "latencyMs": 9472,
       "requests": {
         "gemini": 1,
         "voyage": 2
@@ -4338,9 +4338,9 @@
           "pageEnd": 1
         },
         {
-          "document": "Operations Handbook",
-          "pageStart": 5,
-          "pageEnd": 5
+          "document": "Harrow Vale Water Report",
+          "pageStart": 1,
+          "pageEnd": 1
         },
         {
           "document": "Operations Handbook",
@@ -4348,9 +4348,9 @@
           "pageEnd": 5
         },
         {
-          "document": "Remote Work Policy",
-          "pageStart": null,
-          "pageEnd": null
+          "document": "Operations Handbook",
+          "pageStart": 5,
+          "pageEnd": 5
         },
         {
           "document": "Remote Work Policy",
@@ -4359,7 +4359,7 @@
         }
       ],
       "relevance": 0.937163770198822,
-      "latencyMs": 6479,
+      "latencyMs": 3885,
       "requests": {
         "gemini": 1,
         "voyage": 2
@@ -4377,7 +4377,7 @@
       "question": "How many people were employed in all regions together in 2024?",
       "expect": "answer",
       "status": "answered",
-      "answer": "In 2024, a total of 1,041,590 people were employed across all regions. [1]",
+      "answer": "In 2024, there were 1,041,590 people employed in all regions together. [1]",
       "citations": [
         {
           "document": "Regional Labour Report 2024",
@@ -4407,6 +4407,11 @@
           "pageEnd": 1
         },
         {
+          "document": "Harrow Vale Water Report",
+          "pageStart": 1,
+          "pageEnd": 1
+        },
+        {
           "document": "Remote Work Policy",
           "pageStart": null,
           "pageEnd": null
@@ -4420,15 +4425,10 @@
           "document": "Bus Fares",
           "pageStart": 1,
           "pageEnd": 1
-        },
-        {
-          "document": "Finance FAQ",
-          "pageStart": null,
-          "pageEnd": null
         }
       ],
       "relevance": 0.9269826412200928,
-      "latencyMs": 2405,
+      "latencyMs": 3175,
       "requests": {
         "gemini": 1,
         "voyage": 2
@@ -4486,18 +4486,18 @@
           "pageEnd": 2
         },
         {
-          "document": "Travel Policy",
-          "pageStart": null,
-          "pageEnd": null
+          "document": "Harrow Vale Water Report",
+          "pageStart": 4,
+          "pageEnd": 4
         },
         {
-          "document": "Remote Work Policy",
+          "document": "Travel Policy",
           "pageStart": null,
           "pageEnd": null
         }
       ],
       "relevance": 0.8805309534072876,
-      "latencyMs": 2240,
+      "latencyMs": 2858,
       "requests": {
         "gemini": 1,
         "voyage": 2
@@ -4576,7 +4576,7 @@
         }
       ],
       "relevance": 0.8858914375305176,
-      "latencyMs": 4010,
+      "latencyMs": 4182,
       "requests": {
         "gemini": 1,
         "voyage": 2
@@ -4649,7 +4649,7 @@
         }
       ],
       "relevance": 0.8985275030136108,
-      "latencyMs": 3247,
+      "latencyMs": 3435,
       "requests": {
         "gemini": 1,
         "voyage": 2
@@ -4718,7 +4718,7 @@
         }
       ],
       "relevance": 0.8920317888259888,
-      "latencyMs": 3087,
+      "latencyMs": 3112,
       "requests": {
         "gemini": 1,
         "voyage": 2
@@ -4797,7 +4797,7 @@
         }
       ],
       "relevance": 0.6900830268859863,
-      "latencyMs": 8213,
+      "latencyMs": 8530,
       "requests": {
         "gemini": 1,
         "voyage": 2
@@ -4868,7 +4868,7 @@
         }
       ],
       "relevance": 0.8908754587173462,
-      "latencyMs": 3262,
+      "latencyMs": 3598,
       "requests": {
         "gemini": 1,
         "voyage": 2
@@ -4937,7 +4937,7 @@
         }
       ],
       "relevance": 0.8261103630065918,
-      "latencyMs": 2895,
+      "latencyMs": 2999,
       "requests": {
         "gemini": 1,
         "voyage": 2
@@ -5006,7 +5006,7 @@
         }
       ],
       "relevance": 0.7457316517829895,
-      "latencyMs": 2922,
+      "latencyMs": 3181,
       "requests": {
         "gemini": 1,
         "voyage": 2
@@ -5059,6 +5059,11 @@
           "pageEnd": null
         },
         {
+          "document": "Harrow Vale Water Report",
+          "pageStart": 1,
+          "pageEnd": 1
+        },
+        {
           "document": "Remote Work Policy",
           "pageStart": null,
           "pageEnd": null
@@ -5067,15 +5072,10 @@
           "document": "Operations Handbook",
           "pageStart": 5,
           "pageEnd": 5
-        },
-        {
-          "document": "Lease Agreement",
-          "pageStart": 1,
-          "pageEnd": 1
         }
       ],
       "relevance": 0.7766119241714478,
-      "latencyMs": 2978,
+      "latencyMs": 3593,
       "requests": {
         "gemini": 1,
         "voyage": 2
@@ -5138,23 +5138,23 @@
           "pageEnd": null
         },
         {
-          "document": "Remote Work Policy",
-          "pageStart": null,
-          "pageEnd": null
+          "document": "Harrow Vale Water Report",
+          "pageStart": 4,
+          "pageEnd": 4
         },
         {
-          "document": "Cedar Cloud Proposal",
-          "pageStart": null,
-          "pageEnd": null
+          "document": "Harrow Vale Water Report",
+          "pageStart": 3,
+          "pageEnd": 3
         },
         {
-          "document": "Remote Work Policy",
-          "pageStart": null,
-          "pageEnd": null
+          "document": "Harrow Vale Water Report",
+          "pageStart": 4,
+          "pageEnd": 4
         }
       ],
       "relevance": 0.7445060014724731,
-      "latencyMs": 3847,
+      "latencyMs": 3292,
       "requests": {
         "gemini": 1,
         "voyage": 2
@@ -5231,7 +5231,7 @@
         }
       ],
       "relevance": 0.6854105591773987,
-      "latencyMs": 5087,
+      "latencyMs": 5561,
       "requests": {
         "gemini": 1,
         "voyage": 2
@@ -5287,9 +5287,9 @@
           "pageEnd": 2
         },
         {
-          "document": "Operations Handbook",
-          "pageStart": 5,
-          "pageEnd": 5
+          "document": "Harrow Vale Water Report",
+          "pageStart": 1,
+          "pageEnd": 1
         },
         {
           "document": "Operations Handbook",
@@ -5297,18 +5297,18 @@
           "pageEnd": 5
         },
         {
-          "document": "Remote Work Policy",
-          "pageStart": null,
-          "pageEnd": null
+          "document": "Operations Handbook",
+          "pageStart": 5,
+          "pageEnd": 5
         },
         {
-          "document": "Remote Work Policy",
-          "pageStart": null,
-          "pageEnd": null
+          "document": "Harrow Vale Water Report",
+          "pageStart": 2,
+          "pageEnd": 2
         }
       ],
       "relevance": 0.6880196332931519,
-      "latencyMs": 2687,
+      "latencyMs": 2444,
       "requests": {
         "gemini": 1,
         "voyage": 2
@@ -5385,7 +5385,7 @@
         }
       ],
       "relevance": 0.5234391093254089,
-      "latencyMs": 2139,
+      "latencyMs": 2326,
       "requests": {
         "gemini": 1,
         "voyage": 2
@@ -5452,7 +5452,7 @@
         }
       ],
       "relevance": 0.8759585022926331,
-      "latencyMs": 2690,
+      "latencyMs": 3305,
       "requests": {
         "gemini": 1,
         "voyage": 2
@@ -5521,7 +5521,7 @@
         }
       ],
       "relevance": 0.8017358779907227,
-      "latencyMs": 6647,
+      "latencyMs": 6693,
       "requests": {
         "gemini": 2,
         "voyage": 2
@@ -5600,7 +5600,7 @@
         }
       ],
       "relevance": 0.9004544019699097,
-      "latencyMs": 3993,
+      "latencyMs": 4288,
       "requests": {
         "gemini": 2,
         "voyage": 2
@@ -5620,7 +5620,7 @@
       "question": "Are the median wages in the labour report before or after tax?",
       "expect": "answer",
       "status": "answered",
-      "answer": "The median wages are before tax. [1]",
+      "answer": "The median wages in the labour report are before tax. [1]",
       "citations": [
         {
           "document": "Regional Labour Report 2024",
@@ -5650,11 +5650,6 @@
           "pageEnd": 1
         },
         {
-          "document": "Operations Handbook",
-          "pageStart": 5,
-          "pageEnd": 5
-        },
-        {
           "document": "Remote Work Policy",
           "pageStart": null,
           "pageEnd": null
@@ -5665,13 +5660,18 @@
           "pageEnd": null
         },
         {
+          "document": "Travel Policy",
+          "pageStart": null,
+          "pageEnd": null
+        },
+        {
           "document": "Operations Handbook",
-          "pageStart": 5,
-          "pageEnd": 5
+          "pageStart": 6,
+          "pageEnd": 7
         }
       ],
       "relevance": 0.8891556262969971,
-      "latencyMs": 2131,
+      "latencyMs": 2762,
       "requests": {
         "gemini": 1,
         "voyage": 2
@@ -5680,6 +5680,221 @@
       "correct": true,
       "cited": true,
       "found": true,
+      "outdated": false,
+      "problems": []
+    },
+    {
+      "id": "table-year-in-caption",
+      "category": "table",
+      "question": "How many hours of downtime did the Mallow Bridge pumping station have in 2025?",
+      "expect": "answer",
+      "status": "answered",
+      "answer": "The Mallow Bridge pumping station had 24 hours of downtime in 2025. [1]",
+      "citations": [
+        {
+          "document": "Harrow Vale Water Report",
+          "page": 3,
+          "versionNo": 1
+        }
+      ],
+      "retrieved": [
+        {
+          "document": "Harrow Vale Water Report",
+          "pageStart": 3,
+          "pageEnd": 3
+        },
+        {
+          "document": "Harrow Vale Water Report",
+          "pageStart": 2,
+          "pageEnd": 2
+        },
+        {
+          "document": "Harrow Vale Water Report",
+          "pageStart": 1,
+          "pageEnd": 2
+        },
+        {
+          "document": "Harrow Vale Water Report",
+          "pageStart": 1,
+          "pageEnd": 1
+        },
+        {
+          "document": "Operations Handbook",
+          "pageStart": 5,
+          "pageEnd": 5
+        },
+        {
+          "document": "Cedar Cloud Proposal",
+          "pageStart": null,
+          "pageEnd": null
+        },
+        {
+          "document": "Operations Handbook",
+          "pageStart": 1,
+          "pageEnd": 1
+        },
+        {
+          "document": "Operations Handbook",
+          "pageStart": 1,
+          "pageEnd": 1
+        }
+      ],
+      "relevance": 0.9245741963386536,
+      "latencyMs": 2047,
+      "requests": {
+        "gemini": 1,
+        "voyage": 2
+      },
+      "behaved": true,
+      "correct": true,
+      "cited": true,
+      "found": true,
+      "outdated": false,
+      "problems": []
+    },
+    {
+      "id": "table-unit-in-header",
+      "category": "table",
+      "question": "How many cubic metres a day could the Juniper Rise pumping station handle in 2025?",
+      "expect": "answer",
+      "status": "answered",
+      "answer": "The Juniper Rise pumping station could handle 3,877 cubic metres a day in 2025. [1]",
+      "citations": [
+        {
+          "document": "Harrow Vale Water Report",
+          "page": 2,
+          "versionNo": 1
+        }
+      ],
+      "retrieved": [
+        {
+          "document": "Harrow Vale Water Report",
+          "pageStart": 2,
+          "pageEnd": 2
+        },
+        {
+          "document": "Harrow Vale Water Report",
+          "pageStart": 3,
+          "pageEnd": 3
+        },
+        {
+          "document": "Harrow Vale Water Report",
+          "pageStart": 1,
+          "pageEnd": 2
+        },
+        {
+          "document": "Harrow Vale Water Report",
+          "pageStart": 1,
+          "pageEnd": 1
+        },
+        {
+          "document": "Regional Labour Report 2024",
+          "pageStart": 2,
+          "pageEnd": 2
+        },
+        {
+          "document": "Regional Labour Report 2024",
+          "pageStart": 4,
+          "pageEnd": 4
+        },
+        {
+          "document": "Operations Handbook",
+          "pageStart": 7,
+          "pageEnd": 7
+        },
+        {
+          "document": "Regional Labour Report 2024",
+          "pageStart": 3,
+          "pageEnd": 3
+        }
+      ],
+      "relevance": 0.8970533013343811,
+      "latencyMs": 3816,
+      "requests": {
+        "gemini": 1,
+        "voyage": 2
+      },
+      "behaved": true,
+      "correct": true,
+      "cited": true,
+      "found": true,
+      "outdated": false,
+      "problems": []
+    },
+    {
+      "id": "none-other-year",
+      "category": "unanswerable",
+      "question": "How many hours of downtime did the Mallow Bridge pumping station have in 2023?",
+      "expect": "abstain",
+      "status": "abstained",
+      "answer": "I couldn’t find this in your documents.",
+      "citations": [
+        {
+          "document": "Harrow Vale Water Report",
+          "page": 3,
+          "versionNo": 1
+        },
+        {
+          "document": "Harrow Vale Water Report",
+          "page": 2,
+          "versionNo": 1
+        },
+        {
+          "document": "Harrow Vale Water Report",
+          "page": 1,
+          "versionNo": 1
+        }
+      ],
+      "retrieved": [
+        {
+          "document": "Harrow Vale Water Report",
+          "pageStart": 3,
+          "pageEnd": 3
+        },
+        {
+          "document": "Harrow Vale Water Report",
+          "pageStart": 2,
+          "pageEnd": 2
+        },
+        {
+          "document": "Harrow Vale Water Report",
+          "pageStart": 1,
+          "pageEnd": 2
+        },
+        {
+          "document": "Harrow Vale Water Report",
+          "pageStart": 1,
+          "pageEnd": 1
+        },
+        {
+          "document": "Regional Labour Report 2024",
+          "pageStart": 2,
+          "pageEnd": 2
+        },
+        {
+          "document": "Operations Handbook",
+          "pageStart": 5,
+          "pageEnd": 5
+        },
+        {
+          "document": "Operations Handbook",
+          "pageStart": 1,
+          "pageEnd": 1
+        },
+        {
+          "document": "Regional Labour Report 2024",
+          "pageStart": 1,
+          "pageEnd": 1
+        }
+      ],
+      "relevance": 0.700054407119751,
+      "latencyMs": 5151,
+      "requests": {
+        "gemini": 1,
+        "voyage": 2
+      },
+      "behaved": true,
+      "correct": true,
       "outdated": false,
       "problems": []
     }
