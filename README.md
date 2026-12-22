@@ -23,7 +23,7 @@ Every answer shows the exact sentence that proves it. If there is none, DocuLens
 
 ## What users asked for, and what they get
 
-| “…”                                               | In DocuLens                                                                                                                                                            |
+| Users said                                        | In DocuLens                                                                                                                                                            |
 | ------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | “A wrong answer is worse than no answer”          | Every sentence needs a word-for-word quote that is really in the document, and every number in it has to be in that quote. Anything else is dropped before it's shown. |
 | “I need to see where each answer came from”       | Numbered sources open the page and the passage, with the quote highlighted.                                                                                            |
@@ -114,12 +114,12 @@ flowchart LR
 **When you ask a question**, the model only gets to write what the documents can prove.
 
 ```mermaid
-flowchart LR
-    Q([Question]) --> S["Search<br/>by meaning and by words"]
-    S --> R["Rerank<br/>keep the best 8"]
+flowchart TD
+    Q([Question]) --> S["Search by meaning and by words"]
+    S --> R["Rerank, keep the best 8"]
     R --> E{"Relevant<br/>enough?"}
     E -- no --> N(["“I couldn't find this”"])
-    E -- yes --> L["Gemini writes sentences,<br/>each with a quote"]
+    E -- yes --> L["Gemini writes sentences, each with a quote"]
     L --> C{"Quote and numbers<br/>in the document?"}
     C -- "yes" --> O(["Shown with its source"])
     C -- "no, sentence dropped" --> N
@@ -169,7 +169,7 @@ The details, such as limits, retries, quotas and how numbers are compared, are i
 
 Both misses were “I couldn't find this” although the answer was there. I improved the app while looking at these same questions, so expect somewhat lower scores on new ones. The questions, the scoring and the results are in [apps/api/eval](apps/api/eval/README.md).
 
-**317 API tests** run against a real Postgres and cover user isolation, deletion, versions, extraction and the quote check. **25 browser tests** go through the app as a user would, and check accessibility and the browser console in both themes. CI runs all of them, plus a search for secrets in the whole history.
+**317 unit and integration tests**, the latter against a real Postgres, cover user isolation, deletion, versions, extraction and the quote check. **25 browser tests** go through the app as a user would, and check accessibility and the browser console in both themes. CI runs all of them, plus a search for secrets in the whole history.
 
 ## Decisions and trade-offs
 
