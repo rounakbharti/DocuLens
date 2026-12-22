@@ -22,10 +22,13 @@ export function openEventStream<T extends { type: string }>(res: Response): Even
   const aborted = new AbortController();
   // Keeps proxies from closing a connection that is quiet for a while.
   const heartbeat = setInterval(() => res.write(': waiting\n\n'), HEARTBEAT_MS);
-  res.on('close', () => {
+  const handleClose = () => {
     clearInterval(heartbeat);
     if (!res.writableFinished) aborted.abort();
-  });
+  };
+  // The client may be gone already, and then there is no event to wait for.
+  if (res.closed) handleClose();
+  else res.on('close', handleClose);
 
   return {
     signal: aborted.signal,
