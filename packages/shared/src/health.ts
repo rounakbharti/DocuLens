@@ -1,7 +1,8 @@
 import { z } from 'zod';
 
 export const HealthResponse = z.object({
-  status: z.literal('ok'),
+  /** "unavailable" when the API runs but can't reach its database. */
+  status: z.enum(['ok', 'unavailable']),
 });
 
 export type HealthResponse = z.infer<typeof HealthResponse>;

@@ -9,7 +9,7 @@ import { citations } from '../../src/db/schema.js';
 import { INGEST_QUEUE, startIngestQueue, type IngestQueue } from '../../src/ingestion/queue.js';
 import { createLogger } from '../../src/lib/logger.js';
 import { fakeAi } from '../fixtures/ai.js';
-import { makeDocx, makeEncryptedPdf, makePdf } from '../fixtures/files.js';
+import { makeDocx, makeZipBomb, makeEncryptedPdf, makePdf } from '../fixtures/files.js';
 import { connect, seedUser } from './helpers.js';
 
 const WEB_ORIGIN = 'http://localhost:3000';
@@ -112,6 +112,7 @@ describe('uploading', () => {
     ['an empty file', 'empty.txt', '', 422, 'empty_file'],
     ['a file of only spaces', 'blank.md', ' \n\n', 422, 'empty_file'],
     ['a password-protected PDF', 'locked.pdf', makeEncryptedPdf(), 422, 'encrypted_file'],
+    ['a Word document that unpacks to 1 GB', 'bomb.docx', makeZipBomb(), 422, 'too_complex'],
     ['a damaged PDF', 'broken.pdf', '%PDF-1.4\ngarbage', 422, 'corrupt_file'],
   ])('rejects %s', async (_name, filename, data, status, code) => {
     expectError(await upload(filename, data), status, code);

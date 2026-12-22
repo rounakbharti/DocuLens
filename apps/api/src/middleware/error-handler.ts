@@ -1,7 +1,6 @@
 import type { ApiError } from '@doculens/shared';
 import type { ErrorRequestHandler, RequestHandler } from 'express';
 import { HttpError } from '../lib/http-error.js';
-import type { Logger } from '../lib/logger.js';
 
 export const notFoundHandler: RequestHandler = () => {
   throw new HttpError(404, 'not_found', 'Resource not found');
@@ -22,18 +21,16 @@ function toHttpError(err: unknown): HttpError {
   return new HttpError(500, 'internal_error', 'Something went wrong');
 }
 
-export function errorHandler(logger: Logger): ErrorRequestHandler {
-  return (err: unknown, _req, res, next) => {
-    const httpError = toHttpError(err);
-    if (httpError.status >= 500) {
-      logger.error({ err }, 'request failed');
-    }
-    if (res.headersSent) {
-      next(err);
-      return;
-    }
-    const { code, message, details } = httpError;
-    const body: ApiError = { error: { code, message, ...details } };
-    res.status(httpError.status).json(body);
-  };
-}
+export const errorHandler: ErrorRequestHandler = (err: unknown, req, res, next) => {
+  const httpError = toHttpError(err);
+  if (httpError.status >= 500) {
+    req.log.error({ err }, 'request failed');
+  }
+  if (res.headersSent) {
+    next(err);
+    return;
+  }
+  const { code, message, details } = httpError;
+  const body: ApiError = { error: { code, message, ...details } };
+  res.status(httpError.status).json(body);
+};

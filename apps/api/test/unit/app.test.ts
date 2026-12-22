@@ -16,8 +16,12 @@ const logger = createLogger('trace', {
     logs += line;
   },
 });
-// Never queried here, and the pool only connects when it is.
-const db = createDatabase('postgresql://localhost/unused', logger);
+// Only asked whether it is there, and the pool never connects.
+let ping = () => Promise.resolve();
+const db = {
+  ...createDatabase('postgresql://localhost/unused', logger),
+  ping: () => ping(),
+};
 const app = createApp({
   env: { WEB_ORIGIN, TRUST_PROXY_HOPS: 1 },
   logger,
@@ -28,6 +32,7 @@ const app = createApp({
 
 beforeEach(() => {
   logs = '';
+  ping = () => Promise.resolve();
 });
 
 describe('GET /health', () => {
@@ -36,6 +41,15 @@ describe('GET /health', () => {
 
     expect(res.status).toBe(200);
     expect(HealthResponse.parse(res.body)).toEqual({ status: 'ok' });
+  });
+
+  it('says so when the database is gone', async () => {
+    ping = () => Promise.reject(new Error('connection refused'));
+    const res = await request(app).get('/health');
+
+    expect(res.status).toBe(503);
+    expect(HealthResponse.parse(res.body)).toEqual({ status: 'unavailable' });
+    expect(logs).toContain('connection refused');
   });
 
   it('sets security headers and allows the web origin', async () => {
@@ -87,6 +101,15 @@ describe('request logging', () => {
 
     expect(logs).toContain('"path":"/health"');
     expect(logs).not.toContain('secret');
+  });
+
+  it('gives every request an id of its own and logs it', async () => {
+    const res = await request(app).get('/health').set('X-Request-Id', 'made-up');
+
+    const id = res.headers['x-request-id'];
+    expect(id).toMatch(/^[0-9a-f-]{36}$/);
+    expect(logs).toContain(`"req":{"id":"${id}"`);
+    expect(logs).not.toContain('made-up');
   });
 
   it('keeps query parameters out of logged database errors', () => {

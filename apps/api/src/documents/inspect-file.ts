@@ -16,6 +16,21 @@ const isDocx = (data: Buffer) =>
   data.includes('[Content_Types].xml') &&
   data.includes('word/document.xml');
 
+const MAX_UNPACKED_BYTES = 200 * 1024 * 1024;
+const ZIP_ENTRY = Buffer.from('PK\x01\x02');
+const ZIP_ENTRY_BYTES = 46;
+
+/** How large the files in a zip archive are, according to its table of contents. */
+function unpackedSize(data: Buffer): number {
+  let total = 0;
+  let at = data.indexOf(ZIP_ENTRY);
+  while (at !== -1 && at + ZIP_ENTRY_BYTES <= data.length) {
+    total += data.readUInt32LE(at + 24);
+    at = data.indexOf(ZIP_ENTRY, at + ZIP_ENTRY_BYTES);
+  }
+  return total;
+}
+
 function decodeText(data: Buffer): string | undefined {
   try {
     const text = new TextDecoder('utf-8', { fatal: true }).decode(data);
@@ -54,6 +69,10 @@ export async function inspectFile(
 
   if (extension === 'docx') {
     if (!isDocx(data)) throw mismatch('This file is named .docx but isn’t a Word document.');
+    // A small file can unpack to more than fits in memory.
+    if (unpackedSize(data) > MAX_UNPACKED_BYTES) {
+      throw new HttpError(422, 'too_complex', 'This Word document is too large once unpacked.');
+    }
     return { mime, pageCount: null };
   }
 

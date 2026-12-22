@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { DrizzleQueryError } from 'drizzle-orm';
 import { pino, type DestinationStream, type Logger } from 'pino';
@@ -20,13 +21,23 @@ export function createLogger(level: string, destination?: DestinationStream): Lo
   return pino({ level, serializers: { err: serializeError } }, destination);
 }
 
-/** Logs method, path and status. Bodies, headers and query strings stay out of the logs. */
+/**
+ * Logs method, path and status. Bodies, headers and query strings stay out of the logs. Every
+ * request gets an id, which is in the response and in everything logged with `req.log`.
+ */
 export function requestLogger(logger: Logger) {
   return pinoHttp({
     logger,
     wrapSerializers: false,
+    // Not taken from the request, because anything could be in there.
+    genReqId: (_req, res) => {
+      const id = randomUUID();
+      res.setHeader('X-Request-Id', id);
+      return id;
+    },
     serializers: {
       req: (req: IncomingMessage & { originalUrl?: string }) => ({
+        id: req.id,
         method: req.method,
         path: (req.originalUrl ?? req.url)?.split('?')[0],
       }),

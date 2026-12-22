@@ -37,7 +37,7 @@ export function createApp({ env, logger, db, queue, ai, limits: overrides }: App
   app.use(sameOrigin(env.WEB_ORIGIN));
   app.use(express.json({ limit: '100kb' }));
 
-  app.use(healthRouter);
+  app.use(healthRouter(db));
   app.use(
     '/auth',
     authRouter({ db, cookie, queue, attemptsPerMinute: limits.authAttemptsPerMinute }),
@@ -46,7 +46,7 @@ export function createApp({ env, logger, db, queue, ai, limits: overrides }: App
   app.use('/conversations', conversationsRouter({ db, cookie, logger, limits, ...ai }));
 
   app.use(notFoundHandler);
-  app.use(errorHandler(logger));
+  app.use(errorHandler);
 
   return app;
 }

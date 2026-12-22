@@ -1,4 +1,5 @@
 import { FILE_TYPES } from '@doculens/shared';
+import { withTimeLimit } from '../../lib/time-limit.js';
 import { UnprocessableFile } from '../unprocessable-file.js';
 import { cleanText } from './clean-text.js';
 import { extractDocx } from './docx.js';
@@ -15,12 +16,29 @@ export interface ExtractedPage {
   rows?: string[][];
 }
 
+/** Plenty for 500 pages. Files that take longer were probably made to. */
+const TIMEOUT_MS = 3 * 60_000;
+
 /** Reads the text that is stored in a file. The pages of a scanned PDF come back empty. */
 export async function extractText(
   mime: string,
   data: Buffer,
-  signal?: AbortSignal,
+  signal: AbortSignal = new AbortController().signal,
 ): Promise<ExtractedPage[]> {
+  const timeout = new AbortController();
+  try {
+    return await withTimeLimit(
+      extract(mime, data, AbortSignal.any([signal, timeout.signal])),
+      TIMEOUT_MS,
+      () => new UnprocessableFile('This document takes too long to read.'),
+    );
+  } finally {
+    // Stops after the page it is at.
+    timeout.abort();
+  }
+}
+
+async function extract(mime: string, data: Buffer, signal: AbortSignal): Promise<ExtractedPage[]> {
   if (mime === FILE_TYPES.pdf) {
     return extractPdf(data, signal);
   }

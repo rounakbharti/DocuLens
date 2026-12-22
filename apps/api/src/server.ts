@@ -53,15 +53,33 @@ const server = createApp({
   logger.info({ port: env.PORT }, 'api listening');
 });
 
-function shutdown() {
-  server.close(() => {
-    // Jobs that are still running need the database.
-    void queue
-      .stop()
-      .then(() => db.close())
-      .finally(() => process.exit(0));
-  });
+const FINISH_ANSWERS_MS = 10_000;
+
+/** Finishes what is going on, for as long as that is reasonable. */
+async function shutdown(signal: NodeJS.Signals) {
+  logger.info({ signal }, 'shutting down');
+  // No new requests, but answers that are being written may get to their end.
+  const closed = new Promise((resolve) => server.close(resolve));
+  setTimeout(() => server.closeAllConnections(), FINISH_ANSWERS_MS).unref();
+  // Jobs that are still running need the database.
+  await Promise.all([closed, queue.stop()]);
+  await db.close();
+  logger.info('stopped');
 }
 
-process.on('SIGTERM', shutdown);
-process.on('SIGINT', shutdown);
+let stopping = false;
+function handleSignal(signal: NodeJS.Signals) {
+  // Both the terminal and the process that started this one may pass it on.
+  if (stopping) return;
+  stopping = true;
+  shutdown(signal).then(
+    () => process.exit(0),
+    (err: unknown) => {
+      logger.error({ err }, 'could not shut down cleanly');
+      process.exit(1);
+    },
+  );
+}
+
+process.on('SIGTERM', handleSignal);
+process.on('SIGINT', handleSignal);

@@ -98,6 +98,13 @@ export function makeDocx(text: string, body = `<w:p><w:r><w:t>${text}</w:t></w:r
   });
 }
 
+/** A Word document that claims to be small, but huge once it is unpacked. */
+export function makeZipBomb(): Buffer {
+  const data = makeDocx('Dear reader');
+  data.writeUInt32LE(1024 ** 3, data.indexOf('PK\x01\x02') + 24);
+  return data;
+}
+
 const PIXEL = Buffer.from(
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAAAAAA6fptVAAAACklEQVR4nGNgAAAAAgABc3UBGAAAAABJRU5ErkJggg==',
   'base64',
