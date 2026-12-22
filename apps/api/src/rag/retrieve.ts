@@ -5,10 +5,16 @@ import type { Logger } from '../lib/logger.js';
 import { fuseRankings, pickSources } from './fusion.js';
 import type { PageOffsets } from './verify.js';
 
-const CANDIDATES_PER_SEARCH = 40;
-const RERANKED = 30;
-const SOURCES = 8;
-const SOURCES_PER_DOCUMENT = 4;
+export const RETRIEVAL = {
+  /** How many passages each of the two searches finds. */
+  candidates: 40,
+  /** How many of them the reranker looks at. */
+  reranked: 30,
+  /** How many the language model gets, */
+  sources: 8,
+  /** and how many of those can be from the same document while others match too. */
+  perDocument: 4,
+};
 
 export interface Source {
   chunkId: string;
@@ -73,9 +79,10 @@ async function findCandidates(tx: Tx, search: Search, embedding: number[] | unde
     where ${inScope(search.documentIds)}`;
   const distance = sql`c.embedding <=> ${JSON.stringify(embedding ?? [])}::vector`;
   const byMeaning = embedding
-    ? sql`(select 'meaning' as search, id, row_number() over (order by distance) as rank
-           from (select c.id, ${distance} as distance from ${searchable}
-                 order by ${distance} limit ${CANDIDATES_PER_SEARCH}) nearest)
+    ? sql`(select 'meaning' as search, id, row_number() over (
+             order by distance, title, ordinal, id) as rank
+           from (select c.id, d.title, c.ordinal, ${distance} as distance from ${searchable}
+                 order by ${distance} limit ${RETRIEVAL.candidates}) nearest)
           union all`
     : sql``;
   // Any of the words will do. Requiring all of them would rule out most natural questions.
@@ -84,9 +91,10 @@ async function findCandidates(tx: Tx, search: Search, embedding: number[] | unde
     sql`with candidates as (
           ${byMeaning}
           (select 'words' as search, c.id,
-             row_number() over (order by ts_rank_cd(c.tsv, ${words}) desc, c.id) as rank
+             row_number() over (
+               order by ts_rank_cd(c.tsv, ${words}) desc, d.title, c.ordinal, c.id) as rank
            from ${searchable} and c.tsv @@ ${words}
-           order by rank limit ${CANDIDATES_PER_SEARCH})
+           order by rank limit ${RETRIEVAL.candidates})
         )
         select f.search, c.id as "chunkId", c.text, c.context_header as "contextHeader",
           c.section_path as section, c.page_start as "pageStart", c.page_end as "pageEnd",
@@ -133,7 +141,7 @@ export async function retrieve(
   if (candidates.length > 0) {
     try {
       const passages = candidates
-        .slice(0, RERANKED)
+        .slice(0, RETRIEVAL.reranked)
         .map(({ contextHeader, text }) => `${contextHeader}\n\n${text}`);
       const order = await reranker.rerank(search.query, passages, passages.length, { signal });
       const best = order.flatMap(({ index }): Source[] | Source => candidates[index] ?? []);
@@ -146,7 +154,10 @@ export async function retrieve(
     }
   }
   return {
-    sources: pickSources(ranked, { limit: SOURCES, perDocument: SOURCES_PER_DOCUMENT }),
+    sources: pickSources(ranked, {
+      limit: RETRIEVAL.sources,
+      perDocument: RETRIEVAL.perDocument,
+    }),
     ...(relevance !== undefined && { relevance }),
   };
 }
