@@ -1,143 +1,238 @@
+<div align="center">
+
+<img src="docs/logo.svg" width="84" alt="">
+
 # DocuLens
 
 **See beyond your documents.**
 
-DocuLens lets you upload your own documents (PDF, DOCX, TXT and Markdown) and ask questions about them in plain language. Each answer cites the page and passage it came from, and when the documents don't contain an answer, DocuLens says so instead of guessing.
+Upload your PDFs, Word files and notes, and ask them questions.<br>
+Every answer shows the exact sentence that proves it. If there is none, DocuLens says so.
 
-> In active development. Accounts, the document library with versions, document processing, chat with citations and permanent deletion are in place.
+[![CI](https://github.com/rounakbharti/DocuLens/actions/workflows/ci.yml/badge.svg)](https://github.com/rounakbharti/DocuLens/actions/workflows/ci.yml)
+![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178c6?logo=typescript&logoColor=white)
+![Next.js](https://img.shields.io/badge/Next.js-16-000000?logo=nextdotjs&logoColor=white)
+![Express](https://img.shields.io/badge/Express-5-444444?logo=express&logoColor=white)
+![Postgres](https://img.shields.io/badge/Postgres-17_+_pgvector-4169e1?logo=postgresql&logoColor=white)
+
+[Run it](#run-it) · [How it works](#how-it-works) · [Quality](#quality) · [Decisions](#decisions-and-trade-offs) · [Not built](#what-i-chose-not-to-build) · [Risks](#the-biggest-risks) · [AI setup](#ai-setup)
+
+<img src="docs/screenshots/landing.webp" width="900" alt="The landing page, with a lens that brings the text of a contract into focus">
+
+</div>
+
+## What users asked for, and what they get
+
+| “…”                                               | In DocuLens                                                                                                                                                            |
+| ------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| “A wrong answer is worse than no answer”          | Every sentence needs a word-for-word quote that is really in the document, and every number in it has to be in that quote. Anything else is dropped before it's shown. |
+| “I need to see where each answer came from”       | Numbered sources open the page and the passage, with the quote highlighted.                                                                                            |
+| “Nobody else should ever see them”                | Postgres itself separates users with row-level security. A query that forgets to filter still returns only your rows.                                                  |
+| “I can't have answers coming from the old one”    | A new version replaces the old one in a single step. Only the current version is searched.                                                                             |
+| “Long PDFs full of tables, not neat text”         | Tables are rebuilt from the layout of the page. Scans and difficult tables are read as images and compared with the text.                                              |
+| “Half my documents were written by other people”  | Document text is treated as data, never as instructions, and an answer still has to pass the quote check.                                                              |
+| “When I delete something, I expect it to be gone” | One transaction removes the file, its passages, search data, jobs and quotes. A test then searches the whole database for what's left.                                 |
+
+<table>
+<tr>
+<td width="50%"><img src="docs/screenshots/answers.webp" alt="Two answers with their sources, and a question that the documents don't answer"></td>
+<td width="50%"><img src="docs/screenshots/source.webp" alt="The source of an answer, with the quoted table row highlighted"></td>
+</tr>
+<tr>
+<td align="center">Answers with sources, or an honest “I couldn't find this”</td>
+<td align="center">One click shows the proof, here a row of a table on page 2</td>
+</tr>
+</table>
+
+<details>
+<summary><b>The document library</b></summary>
+<br>
+<img src="docs/screenshots/library.webp" width="900" alt="The document library, with a card for each file">
+</details>
+
+## Run it
+
+> **Live demo:** coming soon
+
+You need [Node.js](https://nodejs.org) 22.13 or newer, [pnpm](https://pnpm.io) (`corepack enable` sets it up), Docker, and two free API keys: one for [Gemini](https://aistudio.google.com/apikey) and one for [Voyage AI](https://dashboard.voyageai.com).
+
+```sh
+git clone https://github.com/rounakbharti/DocuLens.git && cd DocuLens
+cp .env.example .env    # add GEMINI_API_KEY and VOYAGE_API_KEY
+pnpm install
+pnpm start              # starts the database, updates its schema, builds and runs everything
+```
+
+Then open **http://localhost:3000**, create an account and upload a document.
+
+On the free plan, Voyage allows three requests a minute. A long document or several files at once can take a few minutes.
+
+<details>
+<summary><b>All commands</b></summary>
+
+| Command            | What it does                                                     |
+| ------------------ | ---------------------------------------------------------------- |
+| `pnpm start`       | Start the database, apply migrations, build and run everything   |
+| `pnpm dev`         | Run both apps and reload on changes, after `db:up`, `db:migrate` |
+| `pnpm test`        | Unit and integration tests, needs Docker but no keys             |
+| `pnpm e2e`         | Browser tests, needs Docker but no keys                          |
+| `pnpm eval`        | Measure the quality of the answers with the real models          |
+| `pnpm test:live`   | Try the AI services with your keys                               |
+| `pnpm lint`        | Lint every package                                               |
+| `pnpm typecheck`   | Type-check every package                                         |
+| `pnpm format`      | Format the code                                                  |
+| `pnpm db:up`       | Start Postgres in Docker                                         |
+| `pnpm db:migrate`  | Apply migrations                                                 |
+| `pnpm db:generate` | Create a migration from schema changes                           |
+| `pnpm reindex`     | Process documents again after a change to processing             |
+
+Before the first `pnpm e2e`, install its browser with `pnpm --filter @doculens/web exec playwright install chromium`. It uses the same ports as the app, so stop that first, or set `WEB_ORIGIN` and `API_URL` to other local addresses.
+
+</details>
+
+## How it works
+
+```mermaid
+flowchart LR
+    B([Browser]) --> W["Web<br/>Next.js"]
+    W -- "/api" --> A["API<br/>Express"]
+    A --> P[("Postgres<br/>pgvector · full text<br/>files · job queue")]
+    K["Worker<br/>pg-boss"] --> P
+    A --> G["Gemini<br/>answers"]
+    A --> V["Voyage AI<br/>embeddings · reranking"]
+    K --> G
+    K --> V
+```
+
+**When you upload a file**, a background job turns it into passages that can be searched and cited.
+
+1. **Read** the text page by page, and rebuild columns, headings and tables from the layout. Scans and complicated tables go to Gemini as images.
+2. **Split** at headings into passages of about 600 tokens. Tables stay whole, and long ones repeat their header.
+3. **Describe and embed** each passage together with its title and section, so that it makes sense alone.
+4. **Switch** to the new version in one transaction. Until then, and if anything fails, the old one stays in use.
+
+**When you ask a question**, the model only gets to write what the documents can prove.
+
+```mermaid
+flowchart LR
+    Q([Question]) --> S["Search<br/>by meaning and by words"]
+    S --> R["Rerank<br/>keep the best 8"]
+    R --> E{"Relevant<br/>enough?"}
+    E -- no --> N(["“I couldn't find this”"])
+    E -- yes --> L["Gemini writes sentences,<br/>each with a quote"]
+    L --> C{"Quote and numbers<br/>in the document?"}
+    C -- "yes" --> O(["Shown with its source"])
+    C -- "no, sentence dropped" --> N
+```
+
+<details>
+<summary><b>Data model</b></summary>
+
+| Table                             | Holds                                                                           |
+| --------------------------------- | ------------------------------------------------------------------------------- |
+| `users`, `sessions`               | Accounts, with argon2id password hashes and hashed session tokens               |
+| `documents`                       | One row per document, pointing to the version in use                            |
+| `document_versions`, `file_blobs` | Status, summary and page count of each version, and the original file           |
+| `chunks`                          | Passages with their pages and section, a 1024-dimension vector and a word index |
+| `conversations`, `messages`       | Questions and answers                                                           |
+| `citations`                       | The quote behind each sentence, linked to its passage and version               |
+
+Every table with user data carries the `user_id`, also in its foreign keys, and has a row-level security policy.
+
+</details>
+
+The details, such as limits, retries, quotas and how numbers are compared, are in [docs/how-it-works.md](docs/how-it-works.md).
 
 ## Tech stack
 
-- **Web:** Next.js, React, Tailwind CSS, react-markdown
-- **API:** Express 5, Zod, Multer, pdf.js, Mammoth, Pino
-- **AI:** Voyage AI for embeddings and reranking, Google Gemini for answers, summaries and scanned pages
-- **Database:** Postgres with pgvector, Drizzle ORM, pg-boss for background jobs
-- **Tooling:** TypeScript, pnpm workspaces, Turborepo, Vitest, Testcontainers, Playwright, ESLint, Prettier
-
-## Getting started
-
-You need Node.js 22.13 or newer, pnpm (`corepack enable` sets it up) and Docker.
-
-```sh
-pnpm install
-cp .env.example .env   # then add the two API keys
-pnpm db:up
-pnpm db:migrate
-pnpm dev
-```
-
-The web app runs at http://localhost:3000 and the API at http://localhost:4000. The web app proxies `/api/*` to the API, so http://localhost:3000/api/health should return `{"status":"ok"}`. It responds with 503 when the API can't reach the database.
-
-## Accounts
-
-Passwords are hashed with argon2id. A session is a random token in an `HttpOnly`, `SameSite=Lax` cookie, and the database stores only its hash, so logging out ends the session on the server too. The API accepts changes only from the web app's own origin and limits sign-up and login attempts by address and by email.
-
-## Documents
-
-PDF, DOCX, TXT and Markdown files up to 20 MB and 500 pages are accepted. The API checks the content of a file, not only its name, and refuses damaged or password-protected PDFs, PDFs that take too long to open, and Word documents that unpack to more than 200 MB. Uploading a file again is detected, and a file with a known name can be added as a new version. The file and the job that processes it are saved in one transaction, so neither can exist without the other. Each user can store 50 documents and 200 MB.
-
-## Processing
-
-A background worker turns each upload into passages that can be searched and cited:
-
-1. **Extract.** Text comes out as Markdown. For PDFs, lines, paragraphs, columns, headings and regular tables are worked out from the position and size of the text, and repeated headers and footers are removed. Every page keeps its number.
-2. **Look.** Gemini transcribes the pages where that isn't enough: scans, and tables with merged, empty or wrapped cells. If the PDF also has text for such a page, at least 90% of its numbers and 80% of its longer words have to be in the transcription, or the text is used instead. Values next to an empty cell are put back in the column that the PDF has them in, because models tend to shift those. Up to 60 pages of a document are read this way, five in a request. The details of a document say which pages were read from an image or may have mistakes.
-3. **Split.** Passages of about 600 tokens follow the headings and overlap slightly. Tables stay whole and are filed under their caption. Long ones are split between rows, and the header is repeated there and on every page that the table runs over.
-4. **Summarise.** The smaller Gemini model describes the document and suggests questions, from its beginning and its headings.
-5. **Embed.** Voyage embeds each passage together with the document's title, the section and the first sentence of the summary, so a passage makes sense without the text around it.
-6. **Activate.** The new passages replace those of the previous version in one transaction. Until then, and if anything fails, the previous version stays in use.
-
-Failed jobs are tried again three times, also when the process was killed. After that the document shows an error and can be retried. If only the summary fails, the document is still usable. For a scan there is no text to compare with, so check important numbers in the original.
-
-After a change to these steps, `pnpm reindex --user <email>` or `pnpm reindex --all` processes documents again while the API is running. They stay searchable in the meantime, new uploads go first, and earlier answers stay linked to their passages.
-
-Requests to Voyage are paced to stay within the account's rate limit. Without a payment method that is 3 requests and 10,000 tokens a minute, or roughly 15 pages a minute. For accounts with higher limits, raise `VOYAGE_REQUESTS_PER_MINUTE` and `VOYAGE_TOKENS_PER_MINUTE`.
-
-## Chat
-
-Each question goes through the same steps:
-
-1. **Understand.** A follow-up such as "and the deposit?" is first written out as a full question by the smaller Gemini model, for the search only.
-2. **Search.** Passages are found by meaning (pgvector) and by words (Postgres full-text search), and the two rankings are combined with reciprocal rank fusion. Only the current version of each document is searched, and the search can be limited to chosen documents.
-3. **Rerank.** Voyage reranks the best 30 passages. Up to eight go to the model, with at most four from one document if others match too. If even the best one scores below `GATE_THRESHOLD`, the model isn't asked and DocuLens says that it couldn't find an answer.
-4. **Answer.** Gemini answers in sentences, each with a word-for-word quote from a passage. If documents disagree, it gives each answer with its own source.
-5. **Check.** Before a sentence is shown, the API looks up its quotes in the passages and checks that every number in the sentence is also in a quote. If one is missing, the quote is extended to the whole sentence it was taken from, and checked again. For a quote from a table, the header of a column counts too, but only for the values below it, and so does a year in its caption. Amounts, dates and times may be written differently, as in "$1,250" and "1250 dollars", but not have another value. Other sentences are left out. If none are left, DocuLens says that it couldn't find an answer and offers the closest passages, marked as not being one.
-
-The only sentence allowed without a quote has a fixed form, "The documents don't say …", and appears only next to a proven one. It can't contain numbers that aren't in the question.
-
-These checks prove that the quotes are real and the numbers match them. They don't prove that a sentence draws the right conclusion, which is why a click on a citation opens the passage with the quote highlighted.
-
-Documents can contain text that tries to steer the model. Passages are therefore marked as data in the prompt and can't close that mark, and an answer still has to pass the checks above. Answers are shown without raw HTML or images, so they can't send anything elsewhere by being displayed.
-
-The threshold of 0.35 comes from trying 23 questions on two documents. For the 13 that had an answer, the best passage scored 0.47 or more. For the 10 that had none, it scored between 0.25 and 0.49, and 7 of them were below the threshold. The scores overlap, so the threshold is low on purpose: it only stops questions that have little to do with the documents, and the later steps deal with the rest. The gate is skipped when Voyage's rate limit leaves no room to score every passage.
-
-Answers are streamed as server-sent events. Closing the page or pressing Stop ends the request to the model and keeps what was written so far. The last three answered questions of a conversation are passed along, so follow-up questions work.
-
-Each user can ask 10 questions a minute and 200 a day. When Voyage's rate limit is used up, a question is answered without reranking. If the search by meaning would have to wait more than 20 seconds for it, only the word search is used. On an account without a payment method, expect about one reranked question a minute. If the main Gemini model is overloaded or slow, `gemini-3.5-flash-lite` takes over.
-
-## The free AI quota
-
-The free tier of Gemini allows a fixed number of requests a day for each model, shared by everyone who uses the same key. A new day starts at midnight in California. DocuLens is careful with them:
-
-- When one model has no requests left, the other one takes over until the next day.
-- When both are used up, the chat says so and when answers resume, and offers to try again. Documents that need Gemini wait with the status "Waiting for AI quota" and go on by themselves. A missing summary doesn't hold a document up.
-- A question that was answered before gets the same answer without a new request, as long as the documents it was asked about still have the same versions. This works per user and across conversations. A follow-up that refers to what was said before is only reused after the same conversation.
-- The settings show how many requests were made today. The counts contain nothing about who made them.
+| Part        | Built with                                                                              |
+| ----------- | --------------------------------------------------------------------------------------- |
+| **Web**     | Next.js 16, React 19, Tailwind CSS 4, react-markdown                                    |
+| **API**     | Express 5, Zod, server-sent events, pdf.js, Mammoth, Pino                               |
+| **Data**    | Postgres 17 with pgvector and row-level security, Drizzle ORM, pg-boss                  |
+| **AI**      | Google Gemini for answers and scans, Voyage AI for embeddings and reranking             |
+| **Testing** | Vitest, Testcontainers, Playwright, axe                                                 |
+| **Tooling** | TypeScript in strict mode, pnpm workspaces, Turborepo, ESLint, GitHub Actions, gitleaks |
 
 ## Quality
 
-`pnpm eval` asks 79 questions about ten made-up files and checks the answers. In the latest run, 77 passed on every count: 96.6% of the answers were correct, every answer cited the expected page, and none of the unanswerable questions got a made-up answer. The other two were answered with "I couldn't find this" although the documents have the answer. How it works, and what the numbers don't say, is in [apps/api/eval](apps/api/eval/README.md).
+`pnpm eval` asks the real pipeline 79 questions about ten made-up files: facts, table cells, scans, follow-ups, conflicting documents, old versions, planted instructions, other users' files, and questions that have no answer.
 
-## Versions and deletion
+| Measure                                    | Result                   |
+| ------------------------------------------ | ------------------------ |
+| Questions passed on every count            | **77 of 79** (97.5%)     |
+| Correct answers                            | **96.6%**                |
+| Answers that cite the expected page        | **100%**                 |
+| Made-up answers to unanswerable questions  | **0**                    |
+| Answers with something from an old version | **0**                    |
+| Time to the full answer                    | 4.9 s median, 11.4 s p95 |
 
-A new version is processed while the previous one stays in use. Once it is ready, answers come from the new one only. Earlier answers keep the quote and the number of the version they were based on. Old versions can be deleted in the details of a document.
+Both misses were “I couldn't find this” although the answer was there. I improved the app while looking at these same questions, so expect somewhat lower scores on new ones. The questions, the scoring and the results are in [apps/api/eval](apps/api/eval/README.md).
 
-Deleting is permanent and happens in one transaction:
+**317 API tests** run against a real Postgres and cover user isolation, deletion, versions, extraction and the quote check. **25 browser tests** go through the app as a user would, and check accessibility and the browser console in both themes. CI runs all of them, plus a search for secrets in the whole history.
 
-- **A document** goes with all its versions, files, passages, search data and queued jobs. Past answers stay, but their sources only say "Source deleted", without the name or the quote. An answer can repeat what the document said, so there is an option to delete the conversations with it.
-- **A conversation** goes with its messages and quotes.
-- **An account** goes with everything in it, after entering the email and password again.
+## Decisions and trade-offs
 
-If a document is being processed or quoted in an answer at that moment, nothing of it is saved afterwards. A test checks all of this: it uploads a document with a random word, asks about it, deletes it, and then looks for that word in every column of every table, the job queue and the logs.
+| Decision                                                | Why                                                                                                    | What it costs                                                                                  |
+| ------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------- |
+| **Check every quote and number in code**                | A prompt can ask a model to be honest. Only code can make sure that a quote exists.                    | True sentences are sometimes dropped, and it can say “I couldn't find this” too often          |
+| **Postgres for everything**: vectors, text, files, jobs | One transaction can switch a version or delete every trace. Two systems could disagree.                | Files make the database larger. Beyond some size they belong in object storage                 |
+| **Row-level security** under the app's own checks       | Privacy doesn't depend on every query being right                                                      | Each request needs a transaction, and migrations need a second role                            |
+| **Search by meaning and by words**, then rerank         | Meaning finds other wordings, words find names and codes. Reranking sorts out what only looks similar. | One more service, with a rate limit of its own                                                 |
+| **Stop early** when no passage is relevant enough       | The model can't invent an answer to a question it never gets                                           | The threshold is a judgement, set low so that it rarely blocks a good question                 |
+| **Read only difficult pages as images**                 | Text from the file is exact and free. Models misread digits.                                           | A scan has nothing to compare with, so the app points out which pages were read this way       |
+| **Free tiers** of Gemini and Voyage                     | Anyone can run it without paying                                                                       | Daily limits, and Google may use what is sent on the free tier. Real documents need a paid key |
+| **Own login** with argon2id and server-side sessions    | Small, no third party sees the users, and logging out really ends a session                            | No password reset yet                                                                          |
 
-Postgres itself takes longer to forget. Deleted rows stay in its data files until a vacuum, which runs automatically, and the space is overwritten later. The write-ahead log and any backups keep them until those expire.
+**The one I'd defend hardest** is checking quotes in code. It makes some answers shorter than they could be, but it turns “trust the model” into something that can be tested.
 
-## Data isolation
+## What I chose not to build
 
-Every table with user data is protected by Postgres row-level security. The API connects as `doculens_app`, a role that cannot bypass it, and queries on user data run in a transaction tied to a single user. A query that forgets to filter by user still returns only that user's rows. Migrations run separately, as the schema owner.
+| Left out                                   | Why                                                                                                   |
+| ------------------------------------------ | ----------------------------------------------------------------------------------------------------- |
+| Sharing documents, teams and roles         | Privacy was the clearest request. Sharing needs its own rules and is easier to add than to take back  |
+| Password reset and email verification      | They need an email service. First on the list before a public launch                                  |
+| Spreadsheets, slides, photos and web pages | PDF, Word and text cover the documents that users described. Doing those well came first              |
+| Answers from general knowledge or the web  | It would blur the one promise that matters: everything comes from your documents                      |
+| An agent or RAG framework                  | The steps are few and each has to be checked. Plain functions are easier to test and to read          |
+| A separate vector database                 | pgvector is enough for a library of this size, and a second store would make deleting harder to prove |
 
-## Operations
+## The biggest risks
 
-Logs are JSON lines with ids, timings and token counts, never questions, answers, file names or passages. Each request gets an id, which is also in the `X-Request-Id` header of the response. On `SIGTERM`, the API stops accepting requests, gives answers 10 seconds and documents 15 seconds to finish, and closes its connections. Documents that aren't done by then are processed again after the restart.
+1. **A real quote with a wrong conclusion.** The checks prove that a quote exists and its numbers match, not that the sentence reads it correctly. That's why the source is always one click away.
+2. **Misread scans.** Without a text layer there is nothing to compare with. The app says which pages were read as images, but people may not look.
+3. **Documents leave the building.** Text goes to Gemini and Voyage to be processed. The free tier is for trying it out. Real use needs paid plans that don't train on customers' data.
+4. **Depending on two AI services.** Limits, outages and changed models all affect answers. There is a fallback model, and the evaluation shows when a change makes things worse.
+5. **Instructions hidden in documents.** They are marked as data and the output is checked, but no defence against this is complete.
+6. **Scale.** API and worker share a process, and files are in the database. Both are fine for a first version, and the first things to separate.
 
-## Scripts
+## AI setup
 
-| Command            | What it does                           |
-| ------------------ | -------------------------------------- |
-| `pnpm dev`         | Run the web app and the API            |
-| `pnpm build`       | Build every package                    |
-| `pnpm start`       | Build and run both for production      |
-| `pnpm test`        | Run the tests, needs Docker            |
-| `pnpm test:live`   | Try the AI services with your keys     |
-| `pnpm e2e`         | Run the browser tests, needs Docker    |
-| `pnpm eval`        | Measure the quality of the answers     |
-| `pnpm db:up`       | Start Postgres in Docker               |
-| `pnpm db:migrate`  | Apply database migrations              |
-| `pnpm db:generate` | Create a migration from schema changes |
-| `pnpm reindex`     | Process documents again                |
-| `pnpm db:studio`   | Browse the database                    |
-| `pnpm lint`        | Lint every package                     |
-| `pnpm typecheck`   | Type-check every package               |
-| `pnpm format`      | Format the code with Prettier          |
+I built this with [Claude Code](https://claude.com/claude-code). [CLAUDE.md](CLAUDE.md) sums up the rules the work followed.
 
-Apart from `test:live`, the tests use stand-ins for the AI services and need no keys. To run only the tests that don't need Docker, use `pnpm --filter @doculens/api test:unit`.
+- **Plan first.** The architecture, the trust checks and the build order were settled before the first line of code. Each step was finished, tested and tried in the browser before the next one.
+- **Rules that tools enforce.** Strict types, row-level security, tests against a real database and CI catch what a review can miss.
+- **Measure, don't guess.** Changes to search and prompts were judged with the evaluation, not by a few nice answers.
 
-The browser tests also check the main pages with axe, in light and dark mode. They use the same ports as `pnpm dev`. Stop it first, or set `WEB_ORIGIN` and `API_URL` to other local addresses. Before the first run, install the browser with `pnpm --filter @doculens/web exec playwright install chromium`.
+The prompts that DocuLens itself uses are in the code, next to what checks their output: [answering](apps/api/src/rag/prompt.ts), [follow-up questions](apps/api/src/rag/follow-up.ts), [reading scans](apps/api/src/ingestion/extract/read-visually.ts) and [summaries](apps/api/src/ingestion/summary.ts).
+
+**Where the AI was wrong.** It wrote an error logger that looked careful: request bodies, headers and query strings were all left out. But when a database query fails, the ORM puts the query's values into the error message, and that was logged. A failed sign-up could have written an email address and a password hash to the logs. It was caught while the sign-up was being built, by looking at what a failed query really contains instead of trusting that the logger was safe. The logger now records the cause without the values ([8715f12](https://github.com/rounakbharti/DocuLens/commit/8715f12)), and [a test](apps/api/test/unit/app.test.ts) makes sure it stays that way.
 
 ## Project structure
 
 ```
-apps/web          Next.js frontend
-apps/api          Express API
-packages/shared   Zod schemas and types used by both
+apps/
+  web/                 Next.js app
+    src/app            pages
+    src/components     chat, documents, landing page
+    e2e                browser tests
+  api/                 Express API and background worker
+    src/ai             Gemini and Voyage clients, rate limits, quotas
+    src/ingestion      reading, splitting and embedding documents
+    src/rag            search, prompt, quote and number checks
+    src/db             schema and the client that is bound to one user
+    drizzle            migrations, including the security policies
+    eval               evaluation: files, questions, scoring, results
+packages/
+  shared/              Zod schemas and types used by both
 ```
