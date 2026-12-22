@@ -71,12 +71,12 @@ export function AuthForm({ mode }: { mode: 'signup' | 'login' }) {
 
   return (
     <>
-      <h1 className="text-2xl font-semibold tracking-tight">{text.title}</h1>
+      <h1 className="font-serif text-4xl font-medium tracking-tight">{text.title}</h1>
 
       <form ref={form} onSubmit={handleSubmit} noValidate className="mt-8 space-y-5">
         <div role="alert">
           {failure && (
-            <p className="rounded-lg border border-red-200 bg-red-50 px-3 py-2.5 text-sm text-red-800">
+            <p className="rounded-lg border border-danger-line bg-danger-soft px-3 py-2.5 text-sm text-danger">
               {failure}
             </p>
           )}
@@ -103,7 +103,7 @@ export function AuthForm({ mode }: { mode: 'signup' | 'login' }) {
               type="button"
               onClick={() => setShowPassword((shown) => !shown)}
               aria-label={showPassword ? 'Hide password' : 'Show password'}
-              className="absolute inset-y-0 right-0 rounded-r-lg px-3 text-sm text-stone-600 hover:text-stone-900 focus-visible:outline-2 focus-visible:outline-stone-900"
+              className="absolute inset-y-0 right-0 rounded-r-lg px-3 text-sm text-muted hover:text-ink focus-visible:outline-2 focus-visible:outline-brand"
             >
               {showPassword ? 'Hide' : 'Show'}
             </button>
@@ -115,12 +115,9 @@ export function AuthForm({ mode }: { mode: 'signup' | 'login' }) {
         </button>
       </form>
 
-      <p className="mt-6 text-sm text-stone-600">
+      <p className="mt-6 text-sm text-muted">
         {text.switchText}{' '}
-        <Link
-          href={text.switchHref}
-          className="font-medium text-stone-900 underline underline-offset-4"
-        >
+        <Link href={text.switchHref} className="font-medium text-ink underline underline-offset-4">
           {text.switchLink}
         </Link>
       </p>
