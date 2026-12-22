@@ -26,7 +26,7 @@ pnpm db:migrate
 pnpm dev
 ```
 
-The web app runs at http://localhost:3000 and the API at http://localhost:4000. The web app proxies `/api/*` to the API, so http://localhost:3000/api/health should return `{"status":"ok"}`.
+The web app runs at http://localhost:3000 and the API at http://localhost:4000. The web app proxies `/api/*` to the API, so http://localhost:3000/api/health should return `{"status":"ok"}`. It responds with 503 when the API can't reach the database.
 
 ## Accounts
 
@@ -34,7 +34,7 @@ Passwords are hashed with argon2id. A session is a random token in an `HttpOnly`
 
 ## Documents
 
-PDF, DOCX, TXT and Markdown files up to 20 MB and 500 pages are accepted. The API checks the content of a file, not only its name, and refuses damaged or password-protected PDFs. Uploading a file again is detected, and a file with a known name can be added as a new version. The file and the job that processes it are saved in one transaction, so neither can exist without the other. Each user can store 50 documents and 200 MB.
+PDF, DOCX, TXT and Markdown files up to 20 MB and 500 pages are accepted. The API checks the content of a file, not only its name, and refuses damaged or password-protected PDFs, PDFs that take too long to open, and Word documents that unpack to more than 200 MB. Uploading a file again is detected, and a file with a known name can be added as a new version. The file and the job that processes it are saved in one transaction, so neither can exist without the other. Each user can store 50 documents and 200 MB.
 
 ## Processing
 
@@ -75,6 +75,15 @@ Answers are streamed as server-sent events. Closing the page or pressing Stop en
 
 Each user can ask 10 questions a minute and 200 a day. When Voyage's rate limit is used up, a question is answered without reranking. If the search by meaning would have to wait more than 20 seconds for it, only the word search is used. On an account without a payment method, expect about one reranked question a minute. If the main Gemini model is overloaded or slow, `gemini-3.5-flash-lite` takes over.
 
+## The free AI quota
+
+The free tier of Gemini allows a fixed number of requests a day for each model, shared by everyone who uses the same key. A new day starts at midnight in California. DocuLens is careful with them:
+
+- When one model has no requests left, the other one takes over until the next day.
+- When both are used up, the chat says so and when answers resume, and offers to try again. Documents that need Gemini wait with the status "Waiting for AI quota" and go on by themselves. A missing summary doesn't hold a document up.
+- A question that was answered before gets the same answer without a new request, as long as the documents it was asked about still have the same versions. This works per user and across conversations. A follow-up that refers to what was said before is only reused after the same conversation.
+- The settings show how many requests were made today. The counts contain nothing about who made them.
+
 ## Versions and deletion
 
 A new version is processed while the previous one stays in use. Once it is ready, answers come from the new one only. Earlier answers keep the quote and the number of the version they were based on. Old versions can be deleted in the details of a document.
@@ -91,7 +100,11 @@ Postgres itself takes longer to forget. Deleted rows stay in its data files unti
 
 ## Data isolation
 
-Every table is protected by Postgres row-level security. The API connects as `doculens_app`, a role that cannot bypass it, and queries on user data run in a transaction tied to a single user. A query that forgets to filter by user still returns only that user's rows. Migrations run separately, as the schema owner.
+Every table with user data is protected by Postgres row-level security. The API connects as `doculens_app`, a role that cannot bypass it, and queries on user data run in a transaction tied to a single user. A query that forgets to filter by user still returns only that user's rows. Migrations run separately, as the schema owner.
+
+## Operations
+
+Logs are JSON lines with ids, timings and token counts, never questions, answers, file names or passages. Each request gets an id, which is also in the `X-Request-Id` header of the response. On `SIGTERM`, the API stops accepting requests, gives answers 10 seconds and documents 15 seconds to finish, and closes its connections. Documents that aren't done by then are processed again after the restart.
 
 ## Scripts
 
@@ -114,7 +127,7 @@ Every table is protected by Postgres row-level security. The API connects as `do
 
 Apart from `test:live`, the tests use stand-ins for the AI services and need no keys. To run only the tests that don't need Docker, use `pnpm --filter @doculens/api test:unit`.
 
-The browser tests use the same ports as `pnpm dev`. Stop it first, or set `WEB_ORIGIN` and `API_URL` to other local addresses. Before the first run, install the browser with `pnpm --filter @doculens/web exec playwright install chromium`.
+The browser tests also check the main pages with axe, in light and dark mode. They use the same ports as `pnpm dev`. Stop it first, or set `WEB_ORIGIN` and `API_URL` to other local addresses. Before the first run, install the browser with `pnpm --filter @doculens/web exec playwright install chromium`.
 
 ## Project structure
 
