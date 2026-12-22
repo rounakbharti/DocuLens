@@ -50,7 +50,8 @@ test('ask a question, check its source and stop a long answer', async ({ page })
   // Stopping has to reach the API through the web server, or it would go on writing.
   await input.fill('Tell me everything about the monthly rent');
   await input.press('Enter');
-  await expect(log.getByText('The monthly rent is 1,250 dollars.')).toBeVisible();
+  // The text itself is on the page already, among the closest passages of the last question.
+  await expect(log.getByRole('button', { name: 'Source 1: Lease, page 1' }).first()).toBeVisible();
   await page.getByRole('button', { name: 'Stop' }).click();
   await expect(log).toContainText('This answer was stopped before it was done.');
 });
@@ -110,9 +111,25 @@ test('a table is shown as one in the source panel', async ({ page }) => {
   await page.getByRole('link', { name: 'Chat', exact: true }).click();
   await page.getByRole('textbox', { name: 'Your question' }).fill('What is the parking fee?');
   await page.getByRole('button', { name: 'Ask' }).click();
+  // The page of the new conversation replaces this one, and with it an open source.
+  await expect(page).toHaveURL(/\/app\/chat\/[0-9a-f-]{36}$/);
   await page.getByRole('button', { name: /^Source 1/ }).click();
 
   const source = page.getByRole('dialog', { name: 'Fees' });
   await expect(source.getByRole('columnheader', { name: 'Service' })).toBeVisible();
   await expect(source.getByRole('cell', { name: '120' }).locator('mark')).toBeVisible();
+});
+
+test('a question that is stopped before it is sent is given back', async ({ page }) => {
+  await signUp(page);
+  await page.getByRole('link', { name: 'Chat', exact: true }).click();
+  const input = page.getByRole('textbox', { name: 'Your question' });
+  // Never reaches the API, as on a bad connection.
+  await page.route('**/api/conversations/*/messages', () => {});
+  const sending = page.waitForRequest('**/api/conversations/*/messages');
+  await input.fill('Is anybody there?');
+  await input.press('Enter');
+  await sending;
+  await page.getByRole('button', { name: 'Stop' }).click();
+  await expect(input).toHaveValue('Is anybody there?');
 });

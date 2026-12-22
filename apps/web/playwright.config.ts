@@ -8,6 +8,8 @@ export default defineConfig({
   testDir: './e2e',
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 1 : 0,
+  // Machines that run other things at the same time can take a while to process an upload.
+  expect: { timeout: 10_000 },
   // On GitHub, failures also show up as annotations of the run.
   reporter: process.env.CI ? [['list'], ['github']] : 'list',
   use: { baseURL: webUrl, trace: 'on-first-retry' },
