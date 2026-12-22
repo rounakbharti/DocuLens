@@ -8,7 +8,8 @@ export default defineConfig({
   testDir: './e2e',
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 1 : 0,
-  reporter: 'list',
+  // On GitHub, failures also show up as annotations of the run.
+  reporter: process.env.CI ? [['list'], ['github']] : 'list',
   use: { baseURL: webUrl, trace: 'on-first-retry' },
   projects: [{ name: 'chromium', use: devices['Desktop Chrome'] }],
   webServer: [
