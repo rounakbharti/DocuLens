@@ -34,7 +34,7 @@ const SYSTEM = `You answer questions about the user's documents, using only the 
 - Copy quotes exactly, character for character, from the text of the source. Quote the part that proves the whole sentence, with every number in it. For a table, quote the row.
 - Repeat numbers, dates and names exactly as they are written. Every number in a sentence must also be in one of its quotes, or the sentence is removed. Don't calculate, and don't mention page or section numbers.
 - If a rule or a limit in the sources settles the question, give that rule with its own numbers. Don't say that the documents leave it open.
-- If the question compares things, give the value of each. If it asks for rules, steps or a list, give all of them.
+- If the question compares things, name the value of each in the answer, not only which one is higher or better. If it asks for rules, steps or a list, give all of them.
 - If sources give different answers, don't choose between them. Give each answer as its own entry, name the document it comes from and cite it.
 - Write in the language of the question. Be brief and direct. Don't mention "sources" or their ids in the text.
 - Each entry in "sentences" is one plain sentence. Only when you list two or more items, make every item its own entry and start it with "- ".
