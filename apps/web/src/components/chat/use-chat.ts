@@ -51,16 +51,20 @@ export function useChat(initial: ConversationDetail | undefined) {
     };
   }, []);
 
-  /** Gets the messages as the API saved them, which it does shortly after an answer is cut off. */
-  async function reload(id: string) {
+  /**
+   * Gets the messages as the API saved them, which it does shortly after an answer is cut off.
+   * Returns false if there is nothing new, because the question never got there.
+   */
+  async function reload(id: string): Promise<boolean> {
     for (let attempt = 0; attempt < 10; attempt++) {
       const saved = ConversationDetail.parse(await apiRequest('GET', `/conversations/${id}`));
       if (saved.messages.length > messages.length) {
         setMessages(saved.messages);
-        return;
+        return true;
       }
       await pause(200);
     }
+    return false;
   }
 
   /** Returns whether the question was accepted. If not, `failure` says why. */
@@ -98,8 +102,8 @@ export function useChat(initial: ConversationDetail | undefined) {
           citations: [],
         };
         setMessages([...messages, asked, answer]);
-      } else {
-        await reload(id);
+      } else if (!(await reload(id)) && !started) {
+        return false;
       }
       if (!initial) router.replace(`/app/chat/${id}`);
       // For the list of conversations, which is now in a different order.
