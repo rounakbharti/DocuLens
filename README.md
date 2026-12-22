@@ -116,6 +116,7 @@ Logs are JSON lines with ids, timings and token counts, never questions, answers
 | ------------------ | -------------------------------------- |
 | `pnpm dev`         | Run the web app and the API            |
 | `pnpm build`       | Build every package                    |
+| `pnpm start`       | Build and run both for production      |
 | `pnpm test`        | Run the tests, needs Docker            |
 | `pnpm test:live`   | Try the AI services with your keys     |
 | `pnpm e2e`         | Run the browser tests, needs Docker    |
