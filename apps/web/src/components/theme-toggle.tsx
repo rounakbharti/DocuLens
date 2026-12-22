@@ -13,8 +13,8 @@ export function ThemeToggle() {
       title="Switch between light and dark"
       className={iconButton}
     >
-      <Icon name="sun" className="size-4.5 theme-dark:hidden" />
-      <Icon name="moon" className="hidden size-4.5 theme-dark:block" />
+      <Icon name="moon" className="size-4.5 theme-dark:hidden" />
+      <Icon name="sun" className="hidden size-4.5 theme-dark:block" />
     </button>
   );
 }

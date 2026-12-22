@@ -112,9 +112,6 @@
 }
 
 @layer base {
-  html {
-    color-scheme: light dark;
-  }
   html[data-theme='light'] {
     color-scheme: light;
   }
@@ -161,13 +158,4 @@
   background: conic-gradient(from 200deg, #5e50f0, #a855f7, #f0a6ff, #ffe27a, #67e8f9, #5e50f0);
 }
 
-@custom-variant theme-dark {
-  html[data-theme='dark'] & {
-    @slot;
-  }
-  @media (prefers-color-scheme: dark) {
-    html:not([data-theme='light']) & {
-      @slot;
-    }
-  }
-}
+@custom-variant theme-dark (html[data-theme='dark'] &);

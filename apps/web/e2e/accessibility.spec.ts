@@ -1,6 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 import { signUp } from './sign-up';
+import { chooseTheme } from './theme';
 
 async function expectNoViolations(page: Page) {
   const { violations } = await new AxeBuilder({ page }).analyze();
@@ -8,12 +9,13 @@ async function expectNoViolations(page: Page) {
   expect(found, page.url()).toEqual([]);
 }
 
-for (const colorScheme of ['light', 'dark'] as const) {
-  test.describe(`in ${colorScheme} mode`, () => {
+for (const theme of ['light', 'dark'] as const) {
+  test.describe(`in ${theme} mode`, () => {
     // Colors are measured, so nothing may be fading in or pulsing meanwhile.
-    test.use({ colorScheme, contextOptions: { reducedMotion: 'reduce' } });
+    test.use({ contextOptions: { reducedMotion: 'reduce' } });
 
     test('the main pages have no accessibility problems', async ({ page }) => {
+      await chooseTheme(page, theme);
       for (const path of ['/', '/login', '/signup', '/nowhere']) {
         await page.goto(path);
         await expectNoViolations(page);

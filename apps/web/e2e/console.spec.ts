@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { devUrl } from './dev-url';
 import { signUp } from './sign-up';
+import { chooseTheme } from './theme';
 
 /** Collects everything that a page complains about, such as HTML that differs from the server's. */
 function watch(page: Page) {
@@ -24,11 +25,11 @@ async function load(page: Page, path: string) {
   await page.waitForTimeout(300);
 }
 
-for (const colorScheme of ['light', 'dark'] as const) {
-  test(`no page logs an error or a warning in ${colorScheme} mode`, async ({ page }) => {
+for (const theme of ['light', 'dark'] as const) {
+  test(`no page logs an error or a warning in ${theme} mode`, async ({ page }) => {
     // The development server compiles each page when it is first asked for.
     test.setTimeout(90_000);
-    await page.emulateMedia({ colorScheme });
+    await chooseTheme(page, theme);
     await signUp(page);
     await page.getByLabel(/Choose files/).setInputFiles({
       name: 'Lease.txt',
@@ -48,10 +49,6 @@ for (const colorScheme of ['light', 'dark'] as const) {
       await load(page, path);
       expect(problems, path).toEqual([]);
     }
-    // A theme that was chosen before is set by a script, ahead of React.
-    await page.getByRole('button', { name: 'Switch between light and dark' }).click();
-    await load(page, '/');
-    await load(page, conversation);
     await page.context().clearCookies();
     for (const path of ['/login', '/signup']) await load(page, path);
     expect(problems).toEqual([]);

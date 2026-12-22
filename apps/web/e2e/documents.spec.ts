@@ -100,14 +100,24 @@ test('the search finds pages and documents with the keyboard', async ({ page }) 
   await expect(page).toHaveURL('/app');
 });
 
-test('the theme can be switched and is remembered', async ({ page }) => {
+test('pages are dark until light is chosen, which is remembered', async ({ page }) => {
+  // Whatever the computer is set to.
+  await page.emulateMedia({ colorScheme: 'light' });
   await page.goto('/');
+  const scheme = () => page.evaluate(() => getComputedStyle(document.documentElement).colorScheme);
   const background = () => page.evaluate(() => getComputedStyle(document.body).backgroundColor);
-  const light = await background();
-  await page.getByRole('button', { name: 'Switch between light and dark' }).click();
-  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+  expect(await scheme()).toBe('dark');
   const dark = await background();
-  expect(dark).not.toBe(light);
+
+  const toggle = page.getByRole('button', { name: 'Switch between light and dark' });
+  await toggle.click();
+  expect(await scheme()).toBe('light');
+  const light = await background();
+  expect(light).not.toBe(dark);
+  await page.goto('/login');
+  expect(await background()).toBe(light);
+
+  await toggle.click();
   await page.reload();
   expect(await background()).toBe(dark);
 });
