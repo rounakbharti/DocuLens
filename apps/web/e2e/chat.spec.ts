@@ -28,7 +28,12 @@ test('ask a question, check its source and stop a long answer', async ({ page })
   );
 
   await expect(log.getByRole('button', { name: 'Verified quotes' })).toBeVisible();
-  await log.getByRole('button', { name: 'Source 1: Lease, page 2' }).click();
+  const chip = log.getByRole('button', { name: 'Source 1: Lease, page 2' });
+  await chip.hover();
+  await expect(page.getByRole('tooltip').filter({ hasText: 'Page 2' })).toContainText(
+    'The security deposit equals two months of rent.',
+  );
+  await chip.click();
   const source = page.getByRole('dialog', { name: 'Lease' });
   await expect(source.locator('mark')).toHaveText(
     'The security deposit equals two months of rent.',

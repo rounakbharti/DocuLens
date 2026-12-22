@@ -76,3 +76,38 @@ test('files that cannot be read are refused with a reason', async ({ page }) => 
   await page.getByRole('button', { name: 'Dismiss photo.png' }).click();
   await expect(page.getByText('photo.png')).toBeHidden();
 });
+
+test('the search finds pages and documents with the keyboard', async ({ page }) => {
+  await signUp(page);
+  await page.getByLabel(/Choose files/).setInputFiles(pdf('Harbour lease.pdf', 'text'));
+  await expect(page.getByRole('list', { name: 'Your documents' })).toContainText('Ready');
+
+  await page.keyboard.press('Control+k');
+  const search = page.getByRole('combobox');
+  await expect(page.getByRole('option', { name: /Harbour lease/ })).toBeVisible();
+  await search.fill('settings');
+  await search.press('Enter');
+  await expect(page).toHaveURL('/app/settings');
+
+  await page.getByRole('button', { name: 'Search' }).click();
+  await search.fill('lease harb');
+  await expect(page.getByRole('option', { name: /Harbour lease/ })).toBeVisible();
+  await search.press('Enter');
+  const details = page.getByRole('dialog', { name: 'Harbour lease' });
+  await expect(details).toContainText('Passages1');
+  await details.getByRole('button', { name: 'Close' }).click();
+  await expect(details).toBeHidden();
+  await expect(page).toHaveURL('/app');
+});
+
+test('the theme can be switched and is remembered', async ({ page }) => {
+  await page.goto('/');
+  const background = () => page.evaluate(() => getComputedStyle(document.body).backgroundColor);
+  const light = await background();
+  await page.getByRole('button', { name: 'Switch between light and dark' }).click();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+  const dark = await background();
+  expect(dark).not.toBe(light);
+  await page.reload();
+  expect(await background()).toBe(dark);
+});
