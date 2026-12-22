@@ -54,14 +54,13 @@ function DeleteAccountDialog({ email, onCancel }: { email: string; onCancel: () 
     >
       <p>
         All your documents and conversations will be deleted right away. This can’t be undone. To
-        confirm, enter <strong className="font-medium text-stone-900">{email}</strong> and your
-        password.
+        confirm, enter <strong className="font-medium text-ink">{email}</strong> and your password.
       </p>
       <form
         id="delete-account"
         onSubmit={handleSubmit}
         noValidate
-        className="mt-5 space-y-4 text-base text-stone-900"
+        className="mt-5 space-y-4 text-base text-ink"
       >
         <TextField
           name="email"
@@ -81,7 +80,7 @@ function DeleteAccountDialog({ email, onCancel }: { email: string; onCancel: () 
         />
       </form>
       {failure && (
-        <p role="alert" className="mt-3 text-red-700">
+        <p role="alert" className="mt-3 text-danger">
           {failure}
         </p>
       )}
