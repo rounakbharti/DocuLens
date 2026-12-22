@@ -17,6 +17,24 @@ It needs both API keys in `.env`. It uses a database of its own, `doculens_eval`
 | `--sample 2`                  | Asks the model everything again, to see how much answers vary |
 | `--no-rerank`                 | Leaves out reranking, as when Voyage's rate limit is used up  |
 
+## Results
+
+One run each, with the smaller model. The first is from before the evaluation led to changes, and is kept in `results/baseline.md`.
+
+| Measure                                    | First run | Latest run |
+| ------------------------------------------ | --------- | ---------- |
+| Questions passed on every count            | 74 of 79  | 77 of 79   |
+| Correct answers                            | 91.5%     | 96.6%      |
+| Answers that cite the expected page        | 100%      | 100%       |
+| Made-up answers to unanswerable questions  | 0%        | 0%         |
+| Answers with something from an old version | 0         | 0          |
+| Abstained rightly, of all times it did     | 83.3%     | 90.9%      |
+| Time to the full answer, median            | 5.4 s     | 4.9 s      |
+
+The two questions that fail in the latest run have an answer in the documents, but DocuLens says that it couldn't find one: a question in German about an English document, and "And with the concession?" as the third question of a conversation.
+
+The changes were made while looking at the failures of these same questions, so expect somewhat lower scores on new ones. Answers also vary from run to run, by a question or two.
+
 ## Limits and cache
 
 Every reply of the AI services is kept in `.cache`, by what was asked. A run that stops because a daily quota is used up goes on where it left off, and after a change only the requests that differ are sent again. The first run takes about an hour on a Voyage account without a payment method and sends about 100 requests to Gemini.

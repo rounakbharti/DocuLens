@@ -84,6 +84,10 @@ The free tier of Gemini allows a fixed number of requests a day for each model, 
 - A question that was answered before gets the same answer without a new request, as long as the documents it was asked about still have the same versions. This works per user and across conversations. A follow-up that refers to what was said before is only reused after the same conversation.
 - The settings show how many requests were made today. The counts contain nothing about who made them.
 
+## Quality
+
+`pnpm eval` asks 79 questions about ten made-up files and checks the answers. In the latest run, 77 passed on every count: 96.6% of the answers were correct, every answer cited the expected page, and none of the unanswerable questions got a made-up answer. The other two were answered with "I couldn't find this" although the documents have the answer. How it works, and what the numbers don't say, is in [apps/api/eval](apps/api/eval/README.md).
+
 ## Versions and deletion
 
 A new version is processed while the previous one stays in use. Once it is ready, answers come from the new one only. Earlier answers keep the quote and the number of the version they were based on. Old versions can be deleted in the details of a document.
