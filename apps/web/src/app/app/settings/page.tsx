@@ -1,15 +1,16 @@
 import type { Metadata } from 'next';
 import { LogoutButton } from '@/components/logout-button';
 import { DeleteAccount } from '@/components/settings/delete-account';
-import { getCurrentUser } from '@/lib/server-api';
+import { UsageToday } from '@/components/settings/usage-today';
+import { getCurrentUser, getUsage } from '@/lib/server-api';
 
-export const metadata: Metadata = { title: 'Settings · DocuLens' };
+export const metadata: Metadata = { title: 'Settings' };
 
 export default async function SettingsPage() {
-  const { email } = await getCurrentUser();
+  const [{ email }, usage] = await Promise.all([getCurrentUser(), getUsage()]);
 
   return (
-    <main className="flex-1 overflow-y-auto">
+    <main id="content" className="flex-1 overflow-y-auto">
       <div className="mx-auto max-w-2xl px-4 py-10 sm:px-6">
         <h1 className="mb-6 text-2xl font-semibold tracking-tight">Settings</h1>
         <div className="space-y-6">
@@ -20,6 +21,7 @@ export default async function SettingsPage() {
               <LogoutButton />
             </div>
           </section>
+          <UsageToday usage={usage} />
           <section className="rounded-xl border border-red-200 bg-white p-5">
             <h2 className="font-semibold">Delete account</h2>
             <p className="mt-1 mb-4 text-sm leading-6 text-stone-600">

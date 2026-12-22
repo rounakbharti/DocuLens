@@ -31,6 +31,14 @@ function apply(turn: PendingTurn, event: ChatEvent): PendingTurn {
   }
 }
 
+/** Repeating a question that failed without a word of an answer replaces that attempt. */
+export function withoutFailedAttempt(messages: Message[], question: string): Message[] {
+  const [asked, answer] = messages.slice(-2);
+  const isRepeated =
+    answer?.status === 'error' && answer.content === '' && asked?.content === question;
+  return isRepeated ? messages.slice(0, -2) : messages;
+}
+
 const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 /** A conversation and the question being answered. Without a conversation, asking starts one. */
@@ -39,6 +47,8 @@ export function useChat(initial: ConversationDetail | undefined) {
   const [messages, setMessages] = useState<Message[]>(initial?.messages ?? []);
   const [pending, setPending] = useState<PendingTurn>();
   const [failure, setFailure] = useState('');
+  /** The id of a new conversation while its own page is on the way. */
+  const [movingTo, setMovingTo] = useState<string>();
   const conversationId = useRef(initial?.id);
   const running = useRef<AbortController>(undefined);
   const mounted = useRef(true);
@@ -58,7 +68,7 @@ export function useChat(initial: ConversationDetail | undefined) {
   async function reload(id: string): Promise<boolean> {
     for (let attempt = 0; attempt < 10; attempt++) {
       const saved = ConversationDetail.parse(await apiRequest('GET', `/conversations/${id}`));
-      if (saved.messages.length > messages.length) {
+      if (saved.messages.at(-1)?.id !== messages.at(-1)?.id) {
         setMessages(saved.messages);
         return true;
       }
@@ -98,14 +108,18 @@ export function useChat(initial: ConversationDetail | undefined) {
           role: 'user',
           content: question,
           status: null,
+          retryAt: null,
           createdAt: answer.createdAt,
           citations: [],
         };
-        setMessages([...messages, asked, answer]);
+        setMessages([...withoutFailedAttempt(messages, question), asked, answer]);
       } else if (!(await reload(id)) && !started) {
         return false;
       }
-      if (!initial) router.replace(`/app/chat/${id}`);
+      if (!initial) {
+        setMovingTo(id);
+        router.replace(`/app/chat/${id}`);
+      }
       // For the list of conversations, which is now in a different order.
       router.refresh();
       return true;
@@ -117,5 +131,5 @@ export function useChat(initial: ConversationDetail | undefined) {
     }
   }
 
-  return { messages, pending, failure, ask, stop: () => running.current?.abort() };
+  return { messages, pending, failure, movingTo, ask, stop: () => running.current?.abort() };
 }

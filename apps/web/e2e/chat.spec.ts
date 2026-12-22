@@ -111,8 +111,6 @@ test('a table is shown as one in the source panel', async ({ page }) => {
   await page.getByRole('link', { name: 'Chat', exact: true }).click();
   await page.getByRole('textbox', { name: 'Your question' }).fill('What is the parking fee?');
   await page.getByRole('button', { name: 'Ask' }).click();
-  // The page of the new conversation replaces this one, and with it an open source.
-  await expect(page).toHaveURL(/\/app\/chat\/[0-9a-f-]{36}$/);
   await page.getByRole('button', { name: /^Source 1/ }).click();
 
   const source = page.getByRole('dialog', { name: 'Fees' });
@@ -132,4 +130,117 @@ test('a question that is stopped before it is sent is given back', async ({ page
   await sending;
   await page.getByRole('button', { name: 'Stop' }).click();
   await expect(input).toHaveValue('Is anybody there?');
+});
+
+test('a source and a typed question outlast the first answer', async ({ page }) => {
+  await signUp(page);
+  await page.getByLabel(/Choose files/).setInputFiles({
+    name: 'Lease.txt',
+    mimeType: 'text/plain',
+    buffer: Buffer.from('The monthly rent is 900 dollars.'),
+  });
+  await expect(page.getByRole('list', { name: 'Your documents' })).toContainText('Ready');
+  await page.getByRole('link', { name: 'Chat', exact: true }).click();
+
+  // Holds back the page of the saved conversation until the source is open.
+  let release = () => {};
+  const held = new Promise<void>((resolve) => (release = resolve));
+  await page.route(/\/app\/chat\/[0-9a-f-]{36}/, async (route) => {
+    await held;
+    await route.continue();
+  });
+  const input = page.getByRole('textbox', { name: 'Your question' });
+  await input.fill('What is the monthly rent?');
+  await input.press('Enter');
+  const citation = page.getByRole('button', { name: /^Source 1/ });
+  await expect(citation).toBeVisible();
+  await input.fill('And the deposit?');
+  await citation.click();
+  const source = page.getByRole('dialog', { name: 'Lease' });
+  await expect(source.locator('mark')).toBeVisible();
+  await expect(page).toHaveURL('/app/chat');
+  release();
+  await expect(page).toHaveURL(/\/app\/chat\/[0-9a-f-]{36}$/);
+  await expect(source.locator('mark')).toBeVisible();
+  await source.getByRole('button', { name: 'Close' }).click();
+  await expect(input).toHaveValue('And the deposit?');
+});
+
+test('says when answers resume once the daily quota is used up', async ({ page }) => {
+  await signUp(page);
+  await page.getByLabel(/Choose files/).setInputFiles({
+    name: 'Parking.txt',
+    mimeType: 'text/plain',
+    buffer: Buffer.from('The parking quota is 3 cars.'),
+  });
+  await expect(page.getByRole('list', { name: 'Your documents' })).toContainText('Ready');
+  await page.getByRole('link', { name: 'Chat', exact: true }).click();
+  await page.getByRole('textbox', { name: 'Your question' }).fill('What is the parking quota?');
+  await page.getByRole('button', { name: 'Ask' }).click();
+
+  const log = page.getByRole('log');
+  await expect(log).toContainText('The free AI quota for the day ran out.');
+  await expect(log).toContainText(/Answers resume on .*\d/);
+  await expect(page).toHaveURL(/\/app\/chat\/[0-9a-f-]{36}$/);
+  const answered = page.waitForResponse('**/api/conversations/*/messages');
+  await log.getByRole('button', { name: 'Try again' }).click();
+  await (await answered).finished();
+  await expect(log.getByRole('button', { name: 'Try again' })).toBeVisible();
+  // The new attempt takes the place of the first one.
+  await expect(log.getByText('What is the parking quota?')).toHaveCount(1);
+  await page.reload();
+  await expect(log.getByText('What is the parking quota?')).toHaveCount(1);
+});
+
+test.describe('on a phone', () => {
+  test.use({ viewport: { width: 375, height: 700 } });
+
+  test('conversations are in a drawer', async ({ page }) => {
+    await signUp(page);
+    await page.getByRole('link', { name: 'Chat', exact: true }).click();
+    await page.getByRole('textbox', { name: 'Your question' }).fill('Is anybody there?');
+    await page.getByRole('button', { name: 'Ask' }).click();
+    await expect(page).toHaveURL(/\/app\/chat\/[0-9a-f-]{36}$/);
+    await page.getByRole('link', { name: 'New conversation' }).click();
+    await expect(page).toHaveURL('/app/chat');
+
+    await page.getByRole('button', { name: 'Conversations' }).click();
+    const drawer = page.getByRole('dialog', { name: 'Conversations' });
+    await drawer.getByRole('link', { name: 'Is anybody there?' }).click();
+    await expect(drawer).toBeHidden();
+    await expect(page.getByRole('log')).toContainText('There is nothing to search yet.');
+    for (const path of ['/app', '/app/chat', '/app/settings']) {
+      await page.goto(path);
+      const overflow = await page.evaluate(
+        () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      );
+      expect(overflow, path).toBe(0);
+    }
+  });
+});
+
+test('a question that is sent while a new conversation gets its page is not lost', async ({
+  page,
+}) => {
+  await signUp(page);
+  await page.getByRole('link', { name: 'Chat', exact: true }).click();
+  let release = () => {};
+  const held = new Promise<void>((resolve) => (release = resolve));
+  await page.route(/\/app\/chat\/[0-9a-f-]{36}/, async (route) => {
+    await held;
+    await route.continue();
+  });
+  const input = page.getByRole('textbox', { name: 'Your question' });
+  const log = page.getByRole('log');
+  await input.fill('First question');
+  await input.press('Enter');
+  await expect(log).toContainText('There is nothing to search yet.');
+  await expect(page.getByRole('button', { name: 'Stop' })).toBeHidden();
+  await input.fill('Second question');
+  await input.press('Enter');
+  release();
+  await expect(page).toHaveURL(/\/app\/chat\/[0-9a-f-]{36}$/);
+  await expect(log.getByText('There is nothing to search yet.')).toHaveCount(2);
+  await expect(log.getByText('Second question')).toBeVisible();
+  await expect(input).toHaveValue('');
 });

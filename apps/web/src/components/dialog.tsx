@@ -1,22 +1,35 @@
 'use client';
 
-import { useEffect, useId, useRef, type ReactNode } from 'react';
+import { useEffect, useId, useRef, type MouseEvent, type ReactNode } from 'react';
 
 interface DialogProps {
   title: string;
   children: ReactNode;
   /** The buttons, most important first. */
-  actions: ReactNode;
+  actions?: ReactNode;
   /** Called when the dialog is dismissed with the Escape key. */
   onClose: () => void;
-  /** Fills the right side of the window, for longer content. */
-  side?: boolean;
+  /** Fills one side of the window, for longer content. */
+  side?: keyof typeof sides;
 }
 
-const placement = {
-  center: 'm-auto max-w-md rounded-xl max-sm:max-w-[calc(100vw-2rem)]',
-  side: 'mr-0 ml-auto h-dvh max-h-none max-w-lg max-sm:max-w-none',
+const center = 'm-auto max-w-md rounded-xl max-sm:max-w-[calc(100vw-2rem)]';
+const sides = {
+  left: 'mr-auto ml-0 h-dvh max-h-none max-w-xs max-sm:max-w-[85vw]',
+  right: 'mr-0 ml-auto h-dvh max-h-none max-w-lg max-sm:max-w-none',
 };
+
+/** A click next to the dialog counts as one on the dialog, but is outside of its box. */
+function closeFromOutside({
+  target,
+  currentTarget,
+  clientX,
+  clientY,
+}: MouseEvent<HTMLDialogElement>) {
+  if (target !== currentTarget) return;
+  const { left, right, top, bottom } = currentTarget.getBoundingClientRect();
+  if (clientX < left || clientX > right || clientY < top || clientY > bottom) currentTarget.close();
+}
 
 /** A modal that is open for as long as it is rendered. */
 export function Dialog({ title, children, actions, onClose, side }: DialogProps) {
@@ -37,13 +50,14 @@ export function Dialog({ title, children, actions, onClose, side }: DialogProps)
       ref={dialog}
       aria-labelledby={titleId}
       onClose={onClose}
-      className={`w-full p-6 text-stone-900 shadow-xl backdrop:bg-stone-900/40 ${placement[side ? 'side' : 'center']}`}
+      onClick={side && closeFromOutside}
+      className={`w-full p-6 text-stone-900 shadow-xl bg-white backdrop:bg-black/50 ${side ? sides[side] : center}`}
     >
       <h2 id={titleId} className="text-lg font-semibold tracking-tight break-words">
         {title}
       </h2>
       <div className="mt-2 text-sm leading-6 break-words text-stone-600">{children}</div>
-      <div className="mt-6 flex flex-wrap gap-3">{actions}</div>
+      {actions && <div className="mt-6 flex flex-wrap gap-3">{actions}</div>}
     </dialog>
   );
 }

@@ -1,11 +1,17 @@
 import type { Citation, Message } from '@doculens/shared';
 import { useId } from 'react';
 import Markdown, { type Components } from 'react-markdown';
+import { secondaryButton } from '@/components/button';
+import { LocalTime } from '@/components/local-time';
 
 interface AnswerProps {
   content: string;
   citations: Citation[];
   status?: Message['status'];
+  /** When there is a new AI quota, if there is no answer because it was used up. */
+  retryAt?: Message['retryAt'];
+  /** Asks the question again. Left out where that would come out of order. */
+  onRetry?: (() => void) | undefined;
   /** `related` is true for a passage that came close but holds no answer. */
   onOpenCitation: (citation: Citation, related?: boolean) => void;
 }
@@ -60,6 +66,37 @@ function NoAnswer({ content, citations, onOpenCitation }: AnswerProps) {
   );
 }
 
+function Failure({ retryAt, onRetry }: Pick<AnswerProps, 'retryAt' | 'onRetry'>) {
+  return (
+    <div
+      className={`rounded-lg border px-4 py-3 ${retryAt ? 'border-amber-300 bg-amber-50 text-amber-950' : 'border-red-200 bg-red-50 text-red-900'}`}
+    >
+      <p className="font-medium">
+        {retryAt ? 'The free AI quota for the day ran out.' : 'Something went wrong.'}
+      </p>
+      <p className="mt-1 text-sm">
+        {retryAt ? (
+          <>
+            Answers resume on <LocalTime iso={retryAt} />. Until then, you can still read earlier
+            answers and repeat questions that were answered before.
+          </>
+        ) : (
+          'Your question was not answered.'
+        )}
+      </p>
+      {onRetry && (
+        <button
+          type="button"
+          onClick={onRetry}
+          className={`${secondaryButton} mt-3 text-stone-900`}
+        >
+          Try again
+        </button>
+      )}
+    </div>
+  );
+}
+
 function VerifiedLabel() {
   const id = useId();
   return (
@@ -88,7 +125,7 @@ function VerifiedLabel() {
 
 /** An answer in Markdown. Its [1] markers become buttons that open the source. */
 export function Answer(props: AnswerProps) {
-  const { content, citations, status, onOpenCitation } = props;
+  const { content, citations, status, retryAt, onOpenCitation, onRetry } = props;
   if (status === 'abstained') return <NoAnswer {...props} />;
 
   const linked = content.replace(/\[(\d+)\]/g, (marker, position: string) =>
@@ -126,12 +163,14 @@ export function Answer(props: AnswerProps) {
 
   return (
     <>
-      <div className="space-y-3 leading-7 break-words [&_ol]:list-decimal [&_ol]:pl-6 [&_ul]:list-disc [&_ul]:pl-6">
-        {/* Raw HTML is never rendered, and an image could send data to whoever hosts it. */}
-        <Markdown components={components} disallowedElements={['img']}>
-          {linked}
-        </Markdown>
-      </div>
+      {content && (
+        <div className="space-y-3 leading-7 break-words [&_ol]:list-decimal [&_ol]:pl-6 [&_ul]:list-disc [&_ul]:pl-6">
+          {/* Raw HTML is never rendered, and an image could send data to whoever hosts it. */}
+          <Markdown components={components} disallowedElements={['img']}>
+            {linked}
+          </Markdown>
+        </div>
+      )}
       {status === 'answered' && citations.some((citation) => !isDeleted(citation)) && (
         <VerifiedLabel />
       )}
@@ -139,9 +178,9 @@ export function Answer(props: AnswerProps) {
         <p className="mt-2 text-sm text-stone-500">This answer was stopped before it was done.</p>
       )}
       {status === 'error' && (
-        <p className="mt-2 text-sm text-red-700">
-          Something went wrong while answering. Try asking again.
-        </p>
+        <div className={content && 'mt-3'}>
+          <Failure retryAt={retryAt} onRetry={onRetry} />
+        </div>
       )}
     </>
   );

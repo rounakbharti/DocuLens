@@ -2,18 +2,24 @@
 
 import {
   MAX_QUESTION_LENGTH,
-  type Citation,
   type ConversationDetail,
   type DocumentSummary,
 } from '@doculens/shared';
 import Link from 'next/link';
-import { useLayoutEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
+import {
+  useEffect,
+  useEffectEvent,
+  useLayoutEffect,
+  useRef,
+  type FormEvent,
+  type KeyboardEvent,
+} from 'react';
 import { primaryButton, secondaryButton } from '@/components/button';
 import { useHydrated } from '@/lib/use-hydrated';
 import { Answer } from './answer';
-import { CitationPanel } from './citation-panel';
+import { QUESTION_ID, useChatState } from './chat-state';
 import { ScopePicker, useScope } from './scope';
-import { useChat } from './use-chat';
+import { useChat, withoutFailedAttempt } from './use-chat';
 
 const SUGGESTIONS = 4;
 const statusText = {
@@ -36,13 +42,10 @@ interface ChatProps {
 }
 
 export function Chat({ conversation, documents }: ChatProps) {
-  const { messages, pending, failure, ask, stop } = useChat(conversation);
-  const [question, setQuestion] = useState('');
+  const { messages, pending, failure, movingTo, ask, stop } = useChat(conversation);
+  const { draft: question, setDraft: setQuestion, sendDraftInRef, openCitation } = useChatState();
   // What is typed before React takes over would be lost.
   const ready = useHydrated();
-  const [openCitation, setOpenCitation] = useState<{ citation: Citation; related: boolean }>();
-  const showCitation = (citation: Citation, related = false) =>
-    setOpenCitation({ citation, related });
   const list = useRef<HTMLDivElement>(null);
   const followsAnswer = useRef(true);
 
@@ -55,6 +58,10 @@ export function Chat({ conversation, documents }: ChatProps) {
     ...new Set(inScope.flatMap((document) => document.suggestedQuestions)),
   ].slice(0, SUGGESTIONS);
 
+  // An attempt that is being repeated is on its way out.
+  const visible = pending ? withoutFailedAttempt(messages, pending.question) : messages;
+  const lastQuestion = messages.at(-2)?.content;
+
   // Keeps the newest text in view, unless the reader has scrolled up.
   useLayoutEffect(() => {
     const element = list.current;
@@ -64,12 +71,28 @@ export function Chat({ conversation, documents }: ChatProps) {
   async function send(text: string) {
     const content = text.trim();
     if (!content || pending) return;
+    if (movingTo) {
+      // This page is about to go, and would take the answer with it.
+      setQuestion(content);
+      sendDraftInRef.current = movingTo;
+      return;
+    }
     followsAnswer.current = true;
     setQuestion('');
     const accepted = await ask(content, scope.selected.length > 0 ? scope.selected : undefined);
     // Gives the question back, unless another one was typed in the meantime.
     if (!accepted) setQuestion((current) => current || content);
   }
+
+  const sendWaitingDraft = useEffectEvent(() => {
+    if (!conversation || sendDraftInRef.current !== conversation.id) return;
+    sendDraftInRef.current = undefined;
+    void send(question);
+  });
+  useEffect(() => {
+    const timer = setTimeout(sendWaitingDraft);
+    return () => clearTimeout(timer);
+  }, []);
 
   function handleSubmit(event: FormEvent) {
     event.preventDefault();
@@ -93,6 +116,7 @@ export function Chat({ conversation, documents }: ChatProps) {
         }}
         className="flex-1 overflow-y-auto px-4 sm:px-6"
       >
+        {conversation && <h1 className="sr-only">{conversation.title}</h1>}
         {messages.length === 0 && !pending ? (
           <div className="mx-auto max-w-2xl py-16">
             <h1 className="text-2xl font-semibold tracking-tight">Ask about your documents</h1>
@@ -132,7 +156,7 @@ export function Chat({ conversation, documents }: ChatProps) {
             aria-busy={pending !== undefined}
             className="mx-auto max-w-2xl space-y-6 py-8"
           >
-            {messages.map(({ id, role, content, citations, status }) =>
+            {visible.map(({ id, role, content, citations, status, retryAt }, i) =>
               role === 'user' ? (
                 <Question key={id}>{content}</Question>
               ) : (
@@ -141,7 +165,13 @@ export function Chat({ conversation, documents }: ChatProps) {
                     content={content}
                     citations={citations}
                     status={status}
-                    onOpenCitation={showCitation}
+                    retryAt={retryAt}
+                    onOpenCitation={openCitation}
+                    onRetry={
+                      i === messages.length - 1 && lastQuestion && !pending
+                        ? () => void send(lastQuestion)
+                        : undefined
+                    }
                   />
                 </div>
               ),
@@ -154,7 +184,7 @@ export function Chat({ conversation, documents }: ChatProps) {
                     <Answer
                       content={pending.content}
                       citations={pending.citations}
-                      onOpenCitation={showCitation}
+                      onOpenCitation={openCitation}
                     />
                   </div>
                 )}
@@ -176,6 +206,7 @@ export function Chat({ conversation, documents }: ChatProps) {
           )}
           <div className="rounded-xl border border-stone-300 bg-white p-2 focus-within:border-stone-900">
             <textarea
+              id={QUESTION_ID}
               value={question}
               readOnly={!ready}
               onChange={(event) => setQuestion(event.target.value)}
@@ -202,10 +233,6 @@ export function Chat({ conversation, documents }: ChatProps) {
           </div>
         </div>
       </form>
-
-      {openCitation && (
-        <CitationPanel {...openCitation} onClose={() => setOpenCitation(undefined)} />
-      )}
     </div>
   );
 }

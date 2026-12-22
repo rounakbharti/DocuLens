@@ -3,6 +3,7 @@ import {
   ConversationDetail,
   ConversationList,
   DocumentList,
+  Usage,
   User,
   type Conversation,
   type DocumentSummary,
@@ -31,6 +32,10 @@ export const getCurrentUser = cache(async (): Promise<User> =>
 
 export async function getDocuments(): Promise<DocumentSummary[]> {
   return DocumentList.parse(await apiGet('/documents')).documents;
+}
+
+export async function getUsage(): Promise<Usage> {
+  return Usage.parse(await apiGet('/usage'));
 }
 
 export async function getConversations(): Promise<Conversation[]> {

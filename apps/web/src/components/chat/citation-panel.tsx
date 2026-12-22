@@ -23,7 +23,7 @@ export function CitationPanel({ citation, related, onClose }: CitationPanelProps
   return (
     <Dialog
       title={documentTitle ?? 'Source deleted'}
-      side
+      side="right"
       onClose={onClose}
       actions={
         <>
