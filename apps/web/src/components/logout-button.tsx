@@ -23,7 +23,7 @@ export function LogoutButton() {
 
   return (
     <>
-      <span role="alert" className="text-sm text-red-700 empty:hidden">
+      <span role="alert" className="text-sm text-danger empty:hidden">
         {failed && 'Could not log out. Try again.'}
       </span>
       <button type="button" onClick={logOut} disabled={pending} className={secondaryButton}>

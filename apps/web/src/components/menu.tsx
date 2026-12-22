@@ -6,7 +6,7 @@ import { useHydrated } from '@/lib/use-hydrated';
 type MenuItem = { label: string; danger?: boolean } & ({ href: string } | { onSelect: () => void });
 
 const itemClass =
-  'block w-full px-4 py-2 text-left text-sm hover:bg-stone-100 focus-visible:bg-stone-100 focus-visible:outline-none';
+  'block w-full px-4 py-2 text-left text-sm hover:bg-hover focus-visible:bg-hover focus-visible:outline-none';
 
 /** A button that reveals a short list of actions. */
 export function Menu({ label, items }: { label: string; items: MenuItem[] }) {
@@ -38,7 +38,7 @@ export function Menu({ label, items }: { label: string; items: MenuItem[] }) {
         aria-expanded={open}
         aria-controls={listId}
         onClick={() => setOpen(!open)}
-        className="flex size-9 items-center justify-center rounded-lg text-stone-600 hover:bg-stone-100 hover:text-stone-900 focus-visible:outline-2 focus-visible:outline-stone-900"
+        className="flex size-9 items-center justify-center rounded-lg text-muted hover:bg-hover hover:text-ink focus-visible:outline-2 focus-visible:outline-brand"
       >
         <svg viewBox="0 0 20 20" fill="currentColor" className="size-5" aria-hidden="true">
           <circle cx="4" cy="10" r="1.5" />
@@ -51,10 +51,10 @@ export function Menu({ label, items }: { label: string; items: MenuItem[] }) {
         hidden={!open}
         // Safari doesn't focus a button on click. This keeps the focus inside, and the menu open.
         tabIndex={-1}
-        className="absolute right-0 z-10 mt-1 w-48 rounded-lg border border-stone-200 bg-white py-1 shadow-lg focus:outline-none"
+        className="absolute right-0 z-10 mt-1 w-48 rounded-lg border border-line bg-surface py-1 shadow-lg focus:outline-none"
       >
         {items.map((item) => {
-          const className = `${itemClass} ${item.danger ? 'text-red-700' : ''}`;
+          const className = `${itemClass} ${item.danger ? 'text-danger' : ''}`;
           return (
             <li key={item.label}>
               {'href' in item ? (

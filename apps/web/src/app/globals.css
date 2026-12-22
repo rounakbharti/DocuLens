@@ -1,62 +1,173 @@
 @import 'tailwindcss';
 
+/*
+ * Every color has a light and a dark value, and the color scheme of the page picks one. Violet is
+ * the brand. Yellow is only ever a quote that was found in a document.
+ */
 @theme {
-  --font-sans: ui-sans-serif, system-ui, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --font-sans: var(--font-geist), ui-sans-serif, system-ui, sans-serif;
+  /* The voice of the documents, and of headings. */
+  --font-serif: var(--font-newsreader), ui-serif, Georgia, serif;
+
+  --color-canvas: light-dark(#f7f7fa, #0b0b12);
+  --color-surface: light-dark(#ffffff, #14141e);
+  --color-sunken: light-dark(#f2f2f7, #0f0f17);
+  --color-hover: light-dark(#ededf4, #20202e);
+  --color-line: light-dark(#e2e2eb, #282838);
+  --color-line-strong: light-dark(#c6c6d4, #40405a);
+  --color-faint: light-dark(#666678, #9494aa);
+  --color-muted: light-dark(#4c4c5c, #b4b4c6);
+  --color-ink: light-dark(#13131d, #f4f4f9);
+
+  --color-brand: light-dark(#5143e6, #5e50f0);
+  --color-brand-strong: light-dark(#4032cc, #7163ff);
+  --color-brand-ink: light-dark(#4638d2, #b0a9ff);
+  --color-brand-soft: light-dark(#eeecff, #211f42);
+  --color-brand-line: light-dark(#cfcaff, #423d8a);
+  --color-on-brand: #ffffff;
+
+  --color-mark: light-dark(#ffe27a, #6b530a);
+  --color-mark-ink: light-dark(#1c1700, #fff4cc);
+  --color-mark-soft: light-dark(#fff9e2, #251f0d);
+
+  --color-danger: light-dark(#ae1f2b, #ff9599);
+  --color-danger-solid: #c0262f;
+  --color-danger-soft: light-dark(#fdeced, #331519);
+  --color-danger-line: light-dark(#f2c0c3, #64272d);
+  --color-warn: light-dark(#754a00, #f2cf88);
+  --color-warn-soft: light-dark(#fdf3dd, #2a210f);
+  --color-warn-line: light-dark(#ead39b, #5b4718);
+  --color-ok: light-dark(#0f6135, #82dfa8);
+  --color-ok-soft: light-dark(#e2f6ea, #10291b);
+
+  --shadow-card: 0 1px 2px light-dark(rgb(19 19 29 / 0.05), rgb(0 0 0 / 0.4));
+  --shadow-lift:
+    0 2px 4px light-dark(rgb(19 19 29 / 0.04), rgb(0 0 0 / 0.4)),
+    0 12px 28px -8px light-dark(rgb(40 32 130 / 0.16), rgb(0 0 0 / 0.6));
+  --shadow-float:
+    0 4px 10px light-dark(rgb(19 19 29 / 0.06), rgb(0 0 0 / 0.4)),
+    0 32px 64px -16px light-dark(rgb(40 32 130 / 0.26), rgb(0 0 0 / 0.8));
+
+  --animate-rise: rise 0.6s cubic-bezier(0.2, 0.7, 0.2, 1) backwards;
+  --animate-settle: settle 0.8s cubic-bezier(0.2, 0.7, 0.2, 1) backwards;
+  --animate-appear: appear 0.3s ease-out backwards;
+  --animate-caret: caret 1s steps(1) infinite;
+  --animate-lens: lens 14s ease-in-out 2;
+
+  @keyframes rise {
+    from {
+      opacity: 0;
+      transform: translateY(1rem);
+    }
+  }
+  /* For what has to be readable from the first moment. */
+  @keyframes settle {
+    from {
+      transform: translateY(0.75rem);
+    }
+  }
+  @keyframes appear {
+    from {
+      opacity: 0;
+    }
+  }
+  @keyframes caret {
+    50% {
+      opacity: 0;
+    }
+  }
+  /* Looks around on the page and comes back to rest on the quote. */
+  @keyframes lens {
+    0%,
+    28%,
+    100% {
+      --lens-x: 50%;
+      --lens-y: 53%;
+    }
+    45% {
+      --lens-x: 74%;
+      --lens-y: 22%;
+    }
+    62% {
+      --lens-x: 30%;
+      --lens-y: 30%;
+    }
+    80% {
+      --lens-x: 34%;
+      --lens-y: 80%;
+    }
+  }
+}
+
+/* Registered, so that they can be animated. */
+@property --lens-x {
+  syntax: '<percentage>';
+  inherits: true;
+  initial-value: 50%;
+}
+@property --lens-y {
+  syntax: '<percentage>';
+  inherits: true;
+  initial-value: 53%;
 }
 
 @layer base {
+  html {
+    color-scheme: light dark;
+  }
+  html[data-theme='light'] {
+    color-scheme: light;
+  }
+  html[data-theme='dark'] {
+    color-scheme: dark;
+  }
+
+  h1,
+  h2 {
+    text-wrap: balance;
+  }
+
+  ::selection {
+    background: var(--color-mark);
+    color: var(--color-mark-ink);
+  }
+
   :focus-visible {
-    outline: 2px solid var(--color-stone-900);
+    outline: 2px solid var(--color-brand-ink);
     outline-offset: 2px;
   }
 
   @media (prefers-reduced-motion: reduce) {
-    * {
+    *,
+    ::before,
+    ::after {
       animation: none !important;
       transition: none !important;
     }
   }
 }
 
-/*
- * Dark mode turns the shades around instead of having a second class on every element: what is
- * "stone-900" is always the strongest text, and "white" always the surface it is on.
- */
-@media (prefers-color-scheme: dark) {
-  :root {
-    color-scheme: dark;
+/* Comes in while it is scrolled into view. Without support for that, it is simply there. */
+@utility reveal {
+  @supports (animation-timeline: view()) {
+    animation: rise linear backwards;
+    animation-timeline: view();
+    animation-range: entry 5% entry 45%;
+  }
+}
 
-    --color-white: #1c1917;
-    --color-stone-50: #131110;
-    --color-stone-100: #292524;
-    --color-stone-200: #3a3532;
-    --color-stone-300: #57534e;
-    --color-stone-400: #8a837e;
-    --color-stone-500: #a8a29e;
-    --color-stone-600: #bdb8b4;
-    --color-stone-700: #d6d3d1;
-    --color-stone-800: #e7e5e4;
-    --color-stone-900: #fafaf9;
+/* Light breaks into colors at the edge of a lens. */
+@utility dispersion {
+  background: conic-gradient(from 200deg, #5e50f0, #a855f7, #f0a6ff, #ffe27a, #67e8f9, #5e50f0);
+}
 
-    --color-red-50: #2c1414;
-    --color-red-100: #451a1a;
-    --color-red-200: #7f1d1d;
-    --color-red-600: #ef4444;
-    --color-red-700: #f87171;
-    --color-red-800: #fca5a5;
-    --color-red-900: #fecaca;
-    --color-red-950: #fee2e2;
-
-    --color-amber-50: #2a1f0a;
-    --color-amber-100: #3d2c0c;
-    --color-amber-200: #78500c;
-    --color-amber-300: #92600e;
-    --color-amber-400: #b4791a;
-    --color-amber-900: #fde68a;
-    --color-amber-950: #fef3c7;
-
-    --color-green-100: #12351f;
-    --color-green-800: #86efac;
-    --color-green-900: #bbf7d0;
+@custom-variant theme-dark {
+  html[data-theme='dark'] & {
+    @slot;
+  }
+  @media (prefers-color-scheme: dark) {
+    html:not([data-theme='light']) & {
+      @slot;
+    }
   }
 }

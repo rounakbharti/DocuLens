@@ -13,10 +13,11 @@ interface DialogProps {
   side?: keyof typeof sides;
 }
 
-const center = 'm-auto max-w-md rounded-xl max-sm:max-w-[calc(100vw-2rem)]';
+const center = 'm-auto max-w-md animate-rise rounded-2xl max-sm:max-w-[calc(100vw-2rem)]';
 const sides = {
-  left: 'mr-auto ml-0 h-dvh max-h-none max-w-xs max-sm:max-w-[85vw]',
-  right: 'mr-0 ml-auto h-dvh max-h-none max-w-lg max-sm:max-w-none',
+  left: 'animate-appear border-r border-line mr-auto ml-0 h-dvh max-h-none max-w-xs max-sm:max-w-[85vw]',
+  right:
+    'animate-appear border-l border-line mr-0 ml-auto h-dvh max-h-none max-w-lg max-sm:max-w-none',
 };
 
 /** A click next to the dialog counts as one on the dialog, but is outside of its box. */
@@ -51,12 +52,12 @@ export function Dialog({ title, children, actions, onClose, side }: DialogProps)
       aria-labelledby={titleId}
       onClose={onClose}
       onClick={side && closeFromOutside}
-      className={`w-full p-6 text-stone-900 shadow-xl bg-white backdrop:bg-black/50 ${side ? sides[side] : center}`}
+      className={`w-full p-6 text-ink shadow-float bg-surface backdrop:bg-black/40 backdrop:backdrop-blur-[2px] ${side ? sides[side] : center}`}
     >
-      <h2 id={titleId} className="text-lg font-semibold tracking-tight break-words">
+      <h2 id={titleId} className="font-serif text-2xl font-medium tracking-tight break-words">
         {title}
       </h2>
-      <div className="mt-2 text-sm leading-6 break-words text-stone-600">{children}</div>
+      <div className="mt-2 text-sm leading-6 break-words text-muted">{children}</div>
       {actions && <div className="mt-6 flex flex-wrap gap-3">{actions}</div>}
     </dialog>
   );

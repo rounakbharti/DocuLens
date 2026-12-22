@@ -40,14 +40,14 @@ export function ToastProvider({ children }: { children: ReactNode }) {
         {toasts.map(({ id, message, failed }) => (
           <div
             key={id}
-            className={`pointer-events-auto flex items-start gap-3 rounded-lg border bg-white py-2.5 pr-2 pl-4 text-sm shadow-lg ${failed ? 'border-red-200 text-red-800' : 'border-stone-200'}`}
+            className={`pointer-events-auto flex items-start gap-3 rounded-lg border bg-surface py-2.5 pr-2 pl-4 text-sm shadow-lg ${failed ? 'border-danger-line text-danger' : 'border-line'}`}
           >
             <p className="min-w-0 flex-1 py-0.5 break-words">{message}</p>
             <button
               type="button"
               onClick={() => dismiss(id)}
               aria-label="Dismiss message"
-              className="flex size-6 shrink-0 items-center justify-center rounded text-stone-600 hover:bg-stone-100 hover:text-stone-900"
+              className="flex size-6 shrink-0 items-center justify-center rounded text-muted hover:bg-hover hover:text-ink"
             >
               <svg viewBox="0 0 16 16" aria-hidden="true" className="size-3.5 stroke-current">
                 <path d="m3 3 10 10M13 3 3 13" strokeWidth="1.75" strokeLinecap="round" />
