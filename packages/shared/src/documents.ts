@@ -30,6 +30,8 @@ export const DocumentVersion = z.object({
   status: z.enum(['queued', 'processing', 'ready', 'failed']),
   progress: z.number().int(),
   error: z.string().nullable(),
+  /** Set while a queued version waits for a new daily AI quota. */
+  waitingUntil: z.iso.datetime().nullable(),
   createdAt: z.iso.datetime(),
 });
 

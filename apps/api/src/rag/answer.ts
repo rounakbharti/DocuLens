@@ -51,6 +51,10 @@ export interface AnswerDraft {
 
 export const newDraft = (): AnswerDraft => ({ content: '', citations: [], status: 'interrupted' });
 
+/** Citations as the client gets them. */
+export const publicCitations = (citations: AnswerCitation[]): Citation[] =>
+  citations.map(({ chunkId: _, ...rest }) => rest);
+
 const toCitation = (
   source: Source,
   position: number,
@@ -157,7 +161,7 @@ export async function answerQuestion(
   signal: AbortSignal,
 ): Promise<void> {
   const emitCitations = (citations: AnswerCitation[]) =>
-    emit({ type: 'citations', citations: citations.map(({ chunkId: _, ...rest }) => rest) });
+    emit({ type: 'citations', citations: publicCitations(citations) });
 
   const abstain = (content: string, closest: Source[] = []) => {
     draft.content = content;

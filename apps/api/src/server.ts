@@ -1,4 +1,5 @@
 import { createGemini } from './ai/gemini.js';
+import { trackUsage } from './ai/usage.js';
 import { createVoyage } from './ai/voyage.js';
 import { createApp } from './app.js';
 import { loadEnv } from './config/env.js';
@@ -11,6 +12,7 @@ import { createLogger } from './lib/logger.js';
 const env = loadEnv();
 const logger = createLogger(env.LOG_LEVEL);
 const db = createDatabase(env.DATABASE_URL, logger);
+const onCall = trackUsage(db, logger);
 
 const voyage = createVoyage({
   apiKey: env.VOYAGE_API_KEY,
@@ -19,24 +21,29 @@ const voyage = createVoyage({
     requestsPerMinute: env.VOYAGE_REQUESTS_PER_MINUTE,
     tokensPerMinute: env.VOYAGE_TOKENS_PER_MINUTE,
   },
+  onCall,
 });
 const llm = createGemini({
   apiKey: env.GEMINI_API_KEY,
   model: env.GEMINI_MODEL,
   fallbackModel: env.GEMINI_FALLBACK_MODEL,
   requestsPerMinute: env.GEMINI_REQUESTS_PER_MINUTE,
+  onCall,
 });
 
 const queue = await startIngestQueue(env.DATABASE_URL, logger);
 await queue.process(
-  createIngestWorker({
-    db,
-    embedder: voyage,
-    llm,
-    logger,
-    maxCharacters: defaultLimits.charactersPerDocument,
-    maxVisualPages: defaultLimits.visualPagesPerDocument,
-  }),
+  createIngestWorker(
+    {
+      db,
+      embedder: voyage,
+      llm,
+      logger,
+      maxCharacters: defaultLimits.charactersPerDocument,
+      maxVisualPages: defaultLimits.visualPagesPerDocument,
+    },
+    queue,
+  ),
 );
 
 const server = createApp({

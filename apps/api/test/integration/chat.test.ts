@@ -6,6 +6,7 @@ import { ApiError, ChatEvent, ConversationDetail, ConversationList } from '@docu
 import { eq } from 'drizzle-orm';
 import request from 'supertest';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { QuotaExhausted } from '../../src/ai/retry.js';
 import type { Llm, Prompt } from '../../src/ai/types.js';
 import { createApp } from '../../src/app.js';
 import { hashToken } from '../../src/auth/sessions.js';
@@ -14,7 +15,14 @@ import * as schema from '../../src/db/schema.js';
 import { deleteDocument } from '../../src/documents/store.js';
 import { createLogger } from '../../src/lib/logger.js';
 import { NOT_FOUND, NOTHING_TO_SEARCH } from '../../src/rag/answer.js';
-import { fakeAi, fakeEmbedder, fakeLlm, sourcesIn, type FakeLlmOptions } from '../fixtures/ai.js';
+import {
+  fakeAi,
+  fakeEmbedder,
+  fakeLlm,
+  quoteBestSentence,
+  sourcesIn,
+  type FakeLlmOptions,
+} from '../fixtures/ai.js';
 import { unusedQueue } from '../fixtures/queue.js';
 import { connect } from './helpers.js';
 
@@ -22,10 +30,10 @@ const WEB_ORIGIN = 'http://localhost:3000';
 const db = connect();
 const logger = createLogger('silent');
 
-const buildApp = (llm: Llm, limits: Partial<Limits> = {}, ai = fakeAi) =>
+const buildApp = (llm: Llm, limits: Partial<Limits> = {}, ai = fakeAi, log = logger) =>
   createApp({
     env: { WEB_ORIGIN, TRUST_PROXY_HOPS: 1 },
-    logger,
+    logger: log,
     db,
     queue: unusedQueue,
     ai: { ...ai, llm },
@@ -248,7 +256,7 @@ describe('asking a question', () => {
       answerable: true,
       sentences: [cite('The rent is 1,500 dollars.', quote)],
     }));
-    const second = await ask('What is the monthly rent?', { target: wrong.target });
+    const second = await ask('How much is the monthly rent?', { target: wrong.target });
     expect(second.message).toMatchObject({ status: 'abstained', content: NOT_FOUND });
   });
 
@@ -264,7 +272,7 @@ describe('asking a question', () => {
     expect(message?.content).toBe('The rent is 1,250 dollars. [1]');
 
     const other = reply('The rent of room S2 is 1,250 dollars (S1).');
-    const second = await ask('What is the monthly rent?', { target: other.target });
+    const second = await ask('How much is the monthly rent?', { target: other.target });
     expect(second.message?.status).toBe('abstained');
   });
 
@@ -281,7 +289,7 @@ describe('asking a question', () => {
     ]);
 
     const wrong = reply('A party costs $200 and water $9.');
-    const second = await ask('What does a party cost, in dollars?', { target: wrong.target });
+    const second = await ask('How many dollars does a party cost?', { target: wrong.target });
     expect(second.message?.status).toBe('abstained');
   });
 
@@ -450,6 +458,112 @@ describe('asking a question', () => {
       ['What is the rent?', null],
       ['', 'error'],
     ]);
+  });
+
+  it('says when to ask again once the daily quota is used up, and replaces that attempt', async () => {
+    await addVersion(user, 'Lease', [RENT]);
+    const resetsAt = new Date(Date.now() + 60_000);
+    const usedUp = buildApp({
+      ...fakeLlm(),
+      // eslint-disable-next-line require-yield
+      async *streamText() {
+        throw new QuotaExhausted(resetsAt);
+      },
+    });
+    const question = 'What is the monthly rent?';
+    const { id, events } = await ask(question, { target: usedUp });
+    expect(events.at(-1)?.type).toBe('error');
+    await ask(question, { target: usedUp, conversation: id });
+    expect((await read(id)).messages).toMatchObject([
+      { role: 'user', content: question, retryAt: null },
+      { status: 'error', content: '', retryAt: resetsAt.toISOString() },
+    ]);
+
+    await ask(question, { conversation: id });
+    expect((await read(id)).messages).toMatchObject([
+      { role: 'user', content: question },
+      { status: 'answered', retryAt: null },
+    ]);
+  });
+
+  describe('asked again', () => {
+    const question = 'What is the monthly rent?';
+    const count = () => {
+      const llm = answering((prompt) => quoteBestSentence(prompt));
+      return { ...llm, requests: () => llm.prompts.length };
+    };
+
+    it('reuses the answer with its sources, in any conversation', async () => {
+      const lease = await addVersion(user, 'Lease', [RENT, DEPOSIT]);
+      const { target, requests } = count();
+      const first = await ask(question, { target });
+      const second = await ask('  what is the MONTHLY rent? ', { target });
+      const third = await ask(question, { target, conversation: first.id });
+      const scoped = await ask(question, { target, documentIds: [lease.id] });
+      expect(requests()).toBe(1);
+      for (const { message, events } of [second, third, scoped]) {
+        expect(message?.status).toBe('answered');
+        expect(message?.content).toBe(first.message?.content);
+        expect(message?.citations).toEqual(first.message?.citations);
+        expect(events.map(({ type }) => type)).toEqual(['citations', 'delta', 'done']);
+      }
+    });
+
+    it('answers anew when the documents or the scope are different', async () => {
+      const lease = await addVersion(user, 'Lease', [RENT]);
+      const { target, requests } = count();
+      await ask(question, { target });
+      const other = await addVersion(user, 'Addendum', ['The monthly rent rises every year.']);
+      await ask(question, { target });
+      expect(requests()).toBe(2);
+      await ask(question, { target, documentIds: [other.id] });
+      expect(requests()).toBe(3);
+      await addVersion(user, 'Lease', ['The monthly rent is 1,300 dollars.'], lease.id);
+      const { message } = await ask(question, { target, documentIds: [lease.id] });
+      expect(requests()).toBe(4);
+      expect(message?.content).toContain('1,300');
+    });
+
+    it('answers a follow-up anew, because it means something else', async () => {
+      await addVersion(user, 'Lease', [RENT, DEPOSIT]);
+      const { target, requests } = count();
+      const { id } = await ask(question, { target });
+      await ask('How large is it, the security deposit?', { target, conversation: id });
+      const { id: other } = await ask('How large is the security deposit?', { target });
+      await ask('How large is it, the security deposit?', { target, conversation: other });
+      expect(requests()).toBe(4);
+    });
+
+    it('never reuses the answer of another user', async () => {
+      await addVersion(user, 'Lease', [RENT]);
+      const { target, requests } = count();
+      await ask(question, { target });
+      user = await createUser();
+      expect((await ask(question, { target })).message?.content).toBe(NOTHING_TO_SEARCH);
+      expect(requests()).toBe(1);
+    });
+  });
+
+  it('logs neither questions nor answers nor passages, also when something fails', async () => {
+    let logs = '';
+    const log = createLogger('trace', { write: (line) => void (logs += line) });
+    await addVersion(user, 'Lease', [RENT]);
+    await ask('What is the monthly rent?', { target: buildApp(fakeLlm(), {}, fakeAi, log) });
+    const failing = buildApp(
+      {
+        ...fakeLlm(),
+        // eslint-disable-next-line require-yield
+        async *streamText() {
+          throw new Error('no luck');
+        },
+      },
+      {},
+      fakeAi,
+      log,
+    );
+    await ask('How much is the monthly rent?', { target: failing });
+    expect(logs).toContain('no luck');
+    expect(logs).not.toMatch(/monthly|1,250|Lease/);
   });
 
   it('stops when the client goes away and keeps what was written', async () => {

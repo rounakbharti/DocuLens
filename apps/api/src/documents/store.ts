@@ -22,8 +22,19 @@ import type { InspectedFile } from './inspect-file.js';
 
 const notFound = () => new HttpError(404, 'not_found', 'Document not found');
 
-const { id, versionNo, filename, mime, sizeBytes, pageCount, status, progress, error, createdAt } =
-  getTableColumns(documentVersions);
+const {
+  id,
+  versionNo,
+  filename,
+  mime,
+  sizeBytes,
+  pageCount,
+  status,
+  progress,
+  error,
+  waitingUntil,
+  createdAt,
+} = getTableColumns(documentVersions);
 const versionColumns = {
   id,
   versionNo,
@@ -34,14 +45,16 @@ const versionColumns = {
   status,
   progress,
   error,
+  waitingUntil,
   createdAt,
   documentId: documentVersions.documentId,
   suggestedQuestions: documentVersions.suggestedQuestions,
 };
 
 type DocumentRow = typeof documents.$inferSelect;
-type VersionRow = Omit<DocumentVersion, 'createdAt'> & {
+type VersionRow = Omit<DocumentVersion, 'createdAt' | 'waitingUntil'> & {
   createdAt: Date;
+  waitingUntil: Date | null;
   documentId: string;
   suggestedQuestions: string[] | null;
 };
@@ -51,7 +64,11 @@ function toVersion({
   suggestedQuestions: _questions,
   ...version
 }: VersionRow): DocumentVersion {
-  return { ...version, createdAt: version.createdAt.toISOString() };
+  return {
+    ...version,
+    waitingUntil: version.waitingUntil?.toISOString() ?? null,
+    createdAt: version.createdAt.toISOString(),
+  };
 }
 
 /** Expects the document's versions newest first. */

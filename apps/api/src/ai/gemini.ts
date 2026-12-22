@@ -4,13 +4,15 @@ import {
   ThinkingLevel,
   type Content,
   type GenerateContentConfig,
+  type GenerateContentResponseUsageMetadata,
 } from '@google/genai';
 import pLimit from 'p-limit';
 import { PDFDocument } from 'pdf-lib';
 import { z } from 'zod';
 import { RateLimiter } from './rate-limiter.js';
-import { AiServiceError, isTemporary, retry } from './retry.js';
-import type { Llm, Prompt } from './types.js';
+import { nextQuotaDay } from './quota-day.js';
+import { AiServiceError, isTemporary, QuotaExhausted, retry } from './retry.js';
+import type { Llm, OnAiCall, Prompt } from './types.js';
 
 const TIMEOUT_MS = 60_000;
 /** Transcribing several full pages takes a while. */
@@ -27,6 +29,7 @@ export interface GeminiOptions {
   /** Used when the first model is overloaded or doesn't answer in time. */
   fallbackModel: string;
   requestsPerMinute: number;
+  onCall?: OnAiCall;
   fetch?: typeof fetch;
 }
 
@@ -57,8 +60,16 @@ Return one entry per page. "position" is the page's place in this file, starting
 
 /** Turns the library's errors into ones that say whether trying again makes sense. */
 function translate(err: unknown): unknown {
-  return err instanceof ApiError ? new AiServiceError('Gemini', err.status) : err;
+  if (!(err instanceof ApiError)) return err;
+  // The message holds the whole response. It names the quota that was exceeded.
+  if (err.status === 429 && /PerDay/.test(err.message)) return new QuotaExhausted(nextQuotaDay());
+  return new AiServiceError('Gemini', err.status);
 }
+
+const tokensOf = (usage: GenerateContentResponseUsageMetadata | undefined) => ({
+  inputTokens: usage?.promptTokenCount,
+  outputTokens: usage && (usage.candidatesTokenCount ?? 0) + (usage.thoughtsTokenCount ?? 0),
+});
 
 /** Gives up on a stream when nothing has arrived for a while. */
 function watchSilence(timeoutMs: number, signal?: AbortSignal) {
@@ -81,6 +92,7 @@ export function createGemini({
   model,
   fallbackModel,
   requestsPerMinute,
+  onCall,
   fetch: send,
 }: GeminiOptions): Llm {
   const client = new GoogleGenAI({
@@ -91,6 +103,8 @@ export function createGemini({
   const concurrency = pLimit(MAX_CONCURRENT);
   const models = [...new Set([model, fallbackModel])];
   const overloadedUntil = new Map<string, number>();
+  const usedUpUntil = new Map<string, number>();
+  const isUsedUp = (name: string) => (usedUpUntil.get(name) ?? 0) > Date.now();
 
   /** Tries each model in turn, with a few attempts at each. */
   async function withFallback<T>(
@@ -98,30 +112,49 @@ export function createGemini({
     { signal, timeoutMs = TIMEOUT_MS, fast = false }: ModelOptions = {},
   ): Promise<T> {
     let failure: unknown;
-    const preferred = fast ? models.toReversed() : models;
-    const available = preferred.filter((name) => (overloadedUntil.get(name) ?? 0) <= Date.now());
-    for (const name of available.length > 0 ? available : preferred) {
+    const withQuota = (fast ? models.toReversed() : models).filter((name) => !isUsedUp(name));
+    if (withQuota.length === 0) {
+      throw new QuotaExhausted(new Date(Math.min(...usedUpUntil.values())));
+    }
+    const available = withQuota.filter((name) => (overloadedUntil.get(name) ?? 0) <= Date.now());
+    for (const name of available.length > 0 ? available : withQuota) {
       try {
         return await retry(
           async () => {
             await limiter.acquire(0, { signal });
+            const startedAt = Date.now();
             const timeout = AbortSignal.timeout(timeoutMs);
             try {
               return await call(name, signal ? AbortSignal.any([signal, timeout]) : timeout);
             } catch (err) {
-              signal?.throwIfAborted();
               // The library may report an abort in its own way.
-              if (timeout.aborted) throw timeout.reason;
-              throw translate(err);
+              const reason = timeout.aborted ? timeout.reason : translate(err);
+              onCall?.({
+                service: name,
+                ms: Date.now() - startedAt,
+                error: reason instanceof QuotaExhausted ? 'quota' : 'failed',
+              });
+              signal?.throwIfAborted();
+              throw reason;
             }
           },
           { attempts: 3, delayMs: 1_000, maxDelayMs: 15_000, signal, retryTimeouts: false },
         );
       } catch (err) {
-        if (signal?.aborted || !isTemporary(err)) throw err;
+        if (signal?.aborted) throw err;
+        if (err instanceof QuotaExhausted) {
+          usedUpUntil.set(name, err.resetsAt.getTime());
+          failure ??= err;
+          continue;
+        }
+        if (!isTemporary(err)) throw err;
         failure = err;
         overloadedUntil.set(name, Date.now() + COOLDOWN_MS);
       }
+    }
+    // A model that was left out because it is overloaded will be back long before the quota.
+    if (failure instanceof QuotaExhausted && !models.every(isUsedUp)) {
+      throw new AiServiceError('Gemini', 503);
     }
     throw failure;
   }
@@ -133,12 +166,14 @@ export function createGemini({
   ): Promise<string> {
     return concurrency(() =>
       withFallback(async (name, abortSignal) => {
-        const { text } = await client.models.generateContent({
+        const startedAt = Date.now();
+        const { text, usageMetadata } = await client.models.generateContent({
           model: name,
           contents,
           config: { ...config, abortSignal },
         });
         if (!text) throw new Error('Gemini returned no text');
+        onCall?.({ service: name, ms: Date.now() - startedAt, ...tokensOf(usageMetadata) });
         return text;
       }, options),
     );
@@ -188,8 +223,9 @@ export function createGemini({
         }),
       };
       // Trying again is only safe until the first piece of text has been passed on.
-      const { first, rest, silence } = await withFallback(
+      const { name, startedAt, first, rest, silence } = await withFallback(
         async (name) => {
+          const startedAt = Date.now();
           const silence = watchSilence(timeoutMs, signal);
           try {
             const stream = await client.models.generateContentStream({
@@ -198,7 +234,7 @@ export function createGemini({
               config: { ...config, abortSignal: silence.signal },
             });
             const rest = stream[Symbol.asyncIterator]();
-            return { first: await rest.next(), rest, silence };
+            return { name, startedAt, first: await rest.next(), rest, silence };
           } catch (err) {
             silence.stop();
             throw silence.explain(err);
@@ -207,16 +243,26 @@ export function createGemini({
         { signal, timeoutMs: EXTRACT_TIMEOUT_MS, quick: true },
       );
 
+      let usage: GenerateContentResponseUsageMetadata | undefined;
+      let failed = false;
       try {
         for (let next = first; !next.done; next = await rest.next()) {
           silence.reset();
+          usage = next.value.usageMetadata ?? usage;
           if (next.value.text) yield next.value.text;
         }
       } catch (err) {
+        failed = true;
         signal?.throwIfAborted();
         throw silence.explain(err);
       } finally {
         silence.stop();
+        onCall?.({
+          service: name,
+          ms: Date.now() - startedAt,
+          ...tokensOf(usage),
+          ...(failed && { error: 'failed' as const }),
+        });
         await rest.return?.(undefined);
       }
     },

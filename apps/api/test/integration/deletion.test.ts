@@ -134,7 +134,10 @@ beforeEach(async () => {
   logs = '';
   queue = await startIngestQueue(inject('appUrl'), logger, { retryDelay: 1 });
   await queue.process(
-    createIngestWorker({ db, embedder, llm, logger, maxCharacters: 10_000, maxVisualPages: 60 }),
+    createIngestWorker(
+      { db, embedder, llm, logger, maxCharacters: 10_000, maxVisualPages: 60 },
+      queue,
+    ),
   );
   app = createApp({
     env: { WEB_ORIGIN, TRUST_PROXY_HOPS: 1 },

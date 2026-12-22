@@ -4,7 +4,7 @@ import { dirname, join } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { z } from 'zod';
 import { RateLimitBusy, type RateLimiter } from '../src/ai/rate-limiter.js';
-import { AiServiceError, isTemporary } from '../src/ai/retry.js';
+import { AiServiceError, isTemporary, QuotaExhausted } from '../src/ai/retry.js';
 import type { Embedder, Llm, Reranker } from '../src/ai/types.js';
 
 // Keeps every reply of the AI services on disk, by what was asked. A run that was stopped goes on
@@ -115,6 +115,10 @@ export function cacheAi(options: CachedAiOptions): {
         meter.sent[service]++;
         return { value, ms: Date.now() - startedAt };
       } catch (err) {
+        if (err instanceof QuotaExhausted) {
+          meter.failure = new QuotaUsedUp(`The daily quota of ${service} is used up`);
+          throw meter.failure;
+        }
         const busy = err instanceof RateLimitBusy;
         // An unusable reply is for the pipeline to deal with.
         if (!busy && !isTemporary(err) && !(err instanceof AiServiceError)) throw err;

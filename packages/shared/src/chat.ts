@@ -31,6 +31,8 @@ export const Message = z.object({
   content: z.string(),
   /** Null for questions. */
   status: z.enum(['answered', 'abstained', 'error', 'interrupted']).nullable(),
+  /** Set if there is no answer because the daily AI quota was used up: when there is a new one. */
+  retryAt: z.iso.datetime().nullable(),
   createdAt: z.iso.datetime(),
   /** For an abstained message, the passages that came closest. They are not an answer. */
   citations: z.array(Citation),

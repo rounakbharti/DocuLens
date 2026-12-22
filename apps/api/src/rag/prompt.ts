@@ -26,7 +26,7 @@ export const Answer = z.object({
   sentences: z.array(AnswerSentence).describe('Empty if the sources contain no answer'),
 });
 
-const SYSTEM = `You answer questions about the user's documents, using only the sources you are given.
+export const SYSTEM = `You answer questions about the user's documents, using only the sources you are given.
 
 - Use nothing but the sources. Never add knowledge of your own, guess or fill gaps.
 - If the sources don't answer the question, set "answerable" to false and leave "sentences" empty. If they answer only a part of it, "answerable" is still true: answer that part and end with one sentence of exactly this form, without a citation: "The documents don't say <what is missing>."

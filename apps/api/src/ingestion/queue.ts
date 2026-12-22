@@ -9,6 +9,7 @@ const GIVEN_UP_QUEUE = 'ingest-version-given-up';
 
 const HOUR = 60 * 60;
 const CONCURRENT_JOBS = 2;
+const STOP_TIMEOUT_MS = 15_000;
 
 /** Ids only. The queue is outside row-level security, so document content must not go in it. */
 export interface IngestJob {
@@ -27,7 +28,7 @@ export interface IngestHandlers {
 
 export interface IngestQueue {
   /** Queues the job as part of the transaction: if that rolls back, there is no job. */
-  enqueue(tx: Tx, job: IngestJob): Promise<void>;
+  enqueue(tx: Tx, job: IngestJob, startAfter?: Date): Promise<void>;
   /**
    * Removes all jobs of a version or a user as part of the transaction. One that is running is
    * told to stop, and can't store anything by then because its version is gone.
@@ -69,12 +70,16 @@ export async function startIngestQueue(
   await boss.updateQueue(INGEST_QUEUE, options);
 
   return {
-    async enqueue(tx, { versionId, userId, reindex = false }) {
+    async enqueue(tx, { versionId, userId, reindex = false }, startAfter) {
       await boss.send(
         INGEST_QUEUE,
         { versionId, userId, ...(reindex && { reindex }) },
         // New uploads go first, because someone is waiting for them.
-        { db: fromDrizzle(tx, sql), priority: reindex ? -1 : 0 },
+        {
+          db: fromDrizzle(tx, sql),
+          priority: reindex ? -1 : 0,
+          ...(startAfter && { startAfter }),
+        },
       );
     },
 
@@ -118,7 +123,7 @@ export async function startIngestQueue(
       );
     },
 
-    // Jobs that are cut off here run again after the restart.
-    stop: () => boss.stop({ timeout: 5_000 }),
+    // Most jobs are done by then. The others run again after the restart.
+    stop: () => boss.stop({ timeout: STOP_TIMEOUT_MS }),
   };
 }

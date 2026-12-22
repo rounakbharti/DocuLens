@@ -3,7 +3,7 @@ import { EMBEDDING_DIMENSIONS } from '../db/schema.js';
 import { RateLimiter, type AcquireOptions, type RateLimit } from './rate-limiter.js';
 import { AiServiceError, retry } from './retry.js';
 import { estimateTokens } from './tokens.js';
-import type { CallOptions, Embedder, Reranker } from './types.js';
+import type { AiCall, CallOptions, Embedder, OnAiCall, Reranker } from './types.js';
 
 const API_URL = 'https://api.voyageai.com/v1';
 const EMBEDDING_MODEL = 'voyage-4';
@@ -31,6 +31,7 @@ export interface VoyageOptions {
   rerankModel: string;
   /** Applies to each model separately. */
   rateLimit: RateLimit;
+  onCall?: OnAiCall;
   fetch?: typeof fetch;
 }
 
@@ -57,6 +58,7 @@ export function createVoyage({
   apiKey,
   rerankModel,
   rateLimit,
+  onCall,
   fetch: send = fetch,
 }: VoyageOptions): Embedder & Reranker {
   const embedLimiter = new RateLimiter(rateLimit);
@@ -79,19 +81,28 @@ export function createVoyage({
       async () => {
         const use = await limiter.acquire(tokens, options);
         const timeout = AbortSignal.timeout(urgent ? URGENT_TIMEOUT_MS : TIMEOUT_MS);
-        const res = await send(`${API_URL}${path}`, {
-          method: 'POST',
-          headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
-          body: JSON.stringify(body),
-          signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
-        });
-        if (!res.ok) {
-          await res.body?.cancel();
-          throw new AiServiceError('Voyage', res.status);
+        const startedAt = Date.now();
+        const report = (outcome: Pick<AiCall, 'inputTokens' | 'error'>) =>
+          onCall?.({ service: 'voyage', ms: Date.now() - startedAt, ...outcome });
+        try {
+          const res = await send(`${API_URL}${path}`, {
+            method: 'POST',
+            headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
+            body: JSON.stringify(body),
+            signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
+          });
+          if (!res.ok) {
+            await res.body?.cancel();
+            throw new AiServiceError('Voyage', res.status);
+          }
+          const result = schema.parse(await res.json());
+          use.tokens = result.usage.total_tokens;
+          report({ inputTokens: use.tokens });
+          return result;
+        } catch (err) {
+          report({ error: 'failed' });
+          throw err;
         }
-        const result = schema.parse(await res.json());
-        use.tokens = result.usage.total_tokens;
-        return result;
       },
       urgent
         ? { attempts: 2, delayMs: 500, maxDelayMs: 500, signal }

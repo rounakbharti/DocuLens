@@ -1,6 +1,6 @@
 import pLimit from 'p-limit';
 import type { Llm } from '../../ai/types.js';
-import { isTemporary } from '../../ai/retry.js';
+import { isTemporary, QuotaExhausted } from '../../ai/retry.js';
 import type { Logger } from '../../lib/logger.js';
 import { cleanText } from './clean-text.js';
 import type { ExtractedPage } from './index.js';
@@ -108,6 +108,8 @@ export async function readVisually(
       }
     } catch (err) {
       signal.throwIfAborted();
+      // Better to finish the document later than to leave out what these pages say.
+      if (err instanceof QuotaExhausted) throw err;
       if (isTemporary(err)) outage = err;
       else if (numbers.length > 1) {
         // One page may be what the model can't handle, or all of them may be too large together.

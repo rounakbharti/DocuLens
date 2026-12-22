@@ -1,13 +1,16 @@
 import { sql, type SQL } from 'drizzle-orm';
 import {
+  boolean,
   check,
   customType,
+  date,
   foreignKey,
   index,
   integer,
   jsonb,
   pgEnum,
   pgTable,
+  primaryKey,
   text,
   timestamp,
   unique,
@@ -105,6 +108,8 @@ export const documentVersions = pgTable(
     suggestedQuestions: jsonb().$type<string[]>(),
     /** What the user should know about how the file was read. */
     notes: jsonb().$type<string[]>(),
+    /** Set while processing has to wait for a new daily quota of the AI service. */
+    waitingUntil: timestamp({ withTimezone: true }),
     createdAt: createdAt(),
   },
   (t) => [
@@ -196,6 +201,10 @@ export const messages = pgTable(
     content: text().notNull(),
     /** Outcome of an assistant message, null for user messages. */
     status: messageStatus(),
+    /** For an answer that failed because the daily quota was used up, when there is a new one. */
+    retryAt: timestamp({ withTimezone: true }),
+    /** What an answer depends on, as a hash. The same question can then reuse it. */
+    answerKey: text(),
     createdAt: createdAt(),
   },
   (t) => [
@@ -206,7 +215,7 @@ export const messages = pgTable(
     }).onDelete('cascade'),
     unique().on(t.id, t.userId),
     index().on(t.conversationId, t.createdAt),
-    index().on(t.userId),
+    index().on(t.userId, t.answerKey),
   ],
 );
 
@@ -241,4 +250,18 @@ export const citations = pgTable(
     index().on(t.versionId),
     index().on(t.documentId),
   ],
+);
+
+/** Requests to the AI services per day, for all users together because they share the quota. */
+export const aiUsage = pgTable(
+  'ai_usage',
+  {
+    day: date().notNull(),
+    /** The name of the service or the model. */
+    service: text().notNull(),
+    requests: integer().notNull().default(0),
+    /** Whether a request was refused because the daily quota was used up. */
+    usedUp: boolean().notNull().default(false),
+  },
+  (t) => [primaryKey({ columns: [t.day, t.service] })],
 );

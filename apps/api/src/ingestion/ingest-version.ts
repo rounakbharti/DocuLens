@@ -7,7 +7,7 @@ import { chunkDocument } from './chunker.js';
 import { joinContinuedTables } from './extract/continued-tables.js';
 import { extractText, type ExtractedPage } from './extract/index.js';
 import { readVisually } from './extract/read-visually.js';
-import type { IngestJob } from './queue.js';
+import type { IngestJob, IngestQueue } from './queue.js';
 import { summarise, type Summary } from './summary.js';
 import { UnprocessableFile } from './unprocessable-file.js';
 
@@ -45,6 +45,38 @@ export async function markFailed(
       .set({ status: 'failed', error })
       .where(and(eq(documentVersions.id, versionId), ne(documentVersions.status, 'ready'))),
   );
+}
+
+/** Gives the new quota a moment to arrive, and questions a head start. */
+const POSTPONE_MARGIN_MS = 60_000;
+
+/** Queues the job once more for when there is a new daily quota. */
+export async function postpone(
+  { db, logger }: IngestDeps,
+  queue: Pick<IngestQueue, 'enqueue'>,
+  job: IngestJob,
+  resetsAt: Date,
+): Promise<void> {
+  const startAfter = new Date(resetsAt.getTime() + POSTPONE_MARGIN_MS);
+  await db.withUser(job.userId, async (tx) => {
+    // Locks the version, so that it is either still there with its new job or gone without one.
+    const [version] = await tx
+      .select({ id: documentVersions.id })
+      .from(documentVersions)
+      .where(eq(documentVersions.id, job.versionId))
+      .for('update');
+    if (!version) return;
+    // To the user, a version that is processed again stays ready.
+    if (!job.reindex) {
+      await updateVersion(tx, job.versionId, {
+        status: 'queued',
+        progress: 0,
+        waitingUntil: startAfter,
+      });
+    }
+    await queue.enqueue(tx, job, startAfter);
+  });
+  logger.info({ versionId: job.versionId, startAfter }, 'waiting for a new ai quota');
 }
 
 /**
@@ -101,7 +133,12 @@ async function run(
       .where(eq(documentVersions.id, versionId));
     if (!row) throw new VersionGone();
     if (row.status !== 'ready' && !reindex) {
-      await updateVersion(tx, versionId, { status: 'processing', progress: 10, error: null });
+      await updateVersion(tx, versionId, {
+        status: 'processing',
+        progress: 10,
+        error: null,
+        waitingUntil: null,
+      });
     }
     return row;
   });

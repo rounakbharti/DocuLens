@@ -1,4 +1,4 @@
-import { sql, type ExtractTablesWithRelations } from 'drizzle-orm';
+import { eq, sql, type ExtractTablesWithRelations } from 'drizzle-orm';
 import { drizzle, type NodePgQueryResultHKT } from 'drizzle-orm/node-postgres';
 import type { PgTransaction } from 'drizzle-orm/pg-core';
 import pg from 'pg';
@@ -48,6 +48,35 @@ export function createDatabase(url: string, logger: Logger) {
       );
       const session = rows[0];
       return session && { userId: session.userId, expiresAt: new Date(session.expiresAt) };
+    },
+
+    async ping(): Promise<void> {
+      await db.execute(sql`select 1`);
+    },
+
+    /** A request that was refused because the quota is used up says so, but doesn't count. */
+    async countAiRequest(day: string, service: string, usedUp: boolean): Promise<void> {
+      const { aiUsage } = schema;
+      const requests = usedUp ? 0 : 1;
+      await db
+        .insert(aiUsage)
+        .values({ day, service, requests, usedUp })
+        .onConflictDoUpdate({
+          target: [aiUsage.day, aiUsage.service],
+          set: {
+            requests: sql`${aiUsage.requests} + ${requests}`,
+            usedUp: sql`${aiUsage.usedUp} or ${usedUp}`,
+          },
+        });
+    },
+
+    async getAiUsage(day: string) {
+      const { service, requests, usedUp } = schema.aiUsage;
+      return db
+        .select({ service, requests, usedUp })
+        .from(schema.aiUsage)
+        .where(eq(schema.aiUsage.day, day))
+        .orderBy(service);
     },
 
     close: () => pool.end(),

@@ -14,6 +14,7 @@ import { authRouter } from './routes/auth.js';
 import { conversationsRouter } from './routes/conversations.js';
 import { documentsRouter } from './routes/documents.js';
 import { healthRouter } from './routes/health.js';
+import { usageRouter } from './routes/usage.js';
 
 interface AppDeps {
   ai: Pick<AnswerDeps, 'embedder' | 'reranker' | 'llm' | 'gateThreshold'>;
@@ -43,6 +44,7 @@ export function createApp({ env, logger, db, queue, ai, limits: overrides }: App
     authRouter({ db, cookie, queue, attemptsPerMinute: limits.authAttemptsPerMinute }),
   );
   app.use('/documents', documentsRouter({ db, cookie, queue, limits }));
+  app.use('/usage', usageRouter(db, cookie));
   app.use('/conversations', conversationsRouter({ db, cookie, logger, limits, ...ai }));
 
   app.use(notFoundHandler);

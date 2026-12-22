@@ -1,5 +1,18 @@
 import type { z } from 'zod';
 
+/** One request to an AI service. Says how much was sent, never what. */
+export interface AiCall {
+  /** The name of the service or the model. */
+  service: string;
+  ms: number;
+  inputTokens?: number | undefined;
+  outputTokens?: number | undefined;
+  /** Missing if it worked. A request that is over the daily quota is refused and doesn't count. */
+  error?: 'failed' | 'quota';
+}
+
+export type OnAiCall = (call: AiCall) => void;
+
 export interface CallOptions {
   signal?: AbortSignal | undefined;
 }

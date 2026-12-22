@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 import { createGemini } from '../../src/ai/gemini.js';
 import { RateLimiter } from '../../src/ai/rate-limiter.js';
+import type { AiCall, OnAiCall } from '../../src/ai/types.js';
 import { batchTexts, createVoyage } from '../../src/ai/voyage.js';
 import { EMBEDDING_DIMENSIONS } from '../../src/db/schema.js';
 
@@ -175,13 +176,14 @@ describe('reranking within the rate limit', () => {
 describe('Gemini', () => {
   const reply = (text: string) =>
     json({ candidates: [{ content: { role: 'model', parts: [{ text }] } }] });
-  const gemini = (handler: Handler) => {
+  const gemini = (handler: Handler, onCall?: OnAiCall) => {
     const { send, urls } = fakeFetch(handler);
     const llm = createGemini({
       apiKey: 'key',
       model: 'main',
       fallbackModel: 'spare',
       requestsPerMinute: 1000,
+      ...(onCall && { onCall }),
       fetch: send,
     });
     return { llm, models: () => urls.map((url) => /models\/(\w+)/.exec(url)?.[1]) };
@@ -222,6 +224,84 @@ describe('Gemini', () => {
     const schema = z.object({ answer: z.number() });
     expect(await llm.generateJson(prompt, schema, { timeoutMs: 50 })).toEqual({ answer: 1 });
     expect(models).toEqual(['main', 'spare']);
+  });
+
+  const dailyLimit = () =>
+    json(
+      {
+        error: {
+          status: 'RESOURCE_EXHAUSTED',
+          details: [
+            { violations: [{ quotaId: 'GenerateRequestsPerDayPerProjectPerModel-FreeTier' }] },
+          ],
+        },
+      },
+      429,
+    );
+
+  it('leaves a model alone until the next day once its daily quota is used up', async () => {
+    vi.setSystemTime('2026-12-22T02:00:00Z');
+    const calls: AiCall[] = [];
+    const { llm, models } = gemini(
+      (url) => (url.includes('main') ? dailyLimit() : reply('Hi')),
+      (call) => calls.push(call),
+    );
+    expect(await llm.generateText(prompt)).toBe('Hi');
+    vi.setSystemTime('2026-12-22T07:59:00Z');
+    await llm.generateText(prompt);
+    expect(models()).toEqual(['main', 'spare', 'spare']);
+    vi.setSystemTime('2026-12-22T08:00:00Z');
+    await llm.generateText(prompt);
+    expect(models().slice(3)).toEqual(['main', 'spare']);
+    expect(calls.map(({ service, error }) => [service, error])).toEqual([
+      ['main', 'quota'],
+      ['spare', undefined],
+      ['spare', undefined],
+      ['main', 'quota'],
+      ['spare', undefined],
+    ]);
+  });
+
+  it('says when there is a new quota once it is used up for both models', async () => {
+    vi.setSystemTime('2026-12-22T02:00:00Z');
+    const { llm, models } = gemini(dailyLimit);
+    const usedUp = { name: 'QuotaExhausted', resetsAt: new Date('2026-12-22T08:00:00Z') };
+    await expect(llm.generateText(prompt)).rejects.toMatchObject(usedUp);
+    await expect(llm.streamText(prompt)[Symbol.asyncIterator]().next()).rejects.toMatchObject(
+      usedUp,
+    );
+    expect(models()).toEqual(['main', 'spare']);
+  });
+
+  it('does not blame the quota while the other model is only overloaded', async () => {
+    let mainIsBusy = true;
+    const { llm } = gemini((url) => {
+      if (url.includes('spare')) return json({ error: { message: 'busy' } }, 503);
+      return mainIsBusy ? reply('Hi') : dailyLimit();
+    });
+    // The small model goes first here, and turns out to be overloaded.
+    await llm.generateJson(prompt, z.unknown(), { fast: true }).catch(() => {});
+    mainIsBusy = false;
+    await expect(llm.generateText(prompt)).rejects.toThrow('Gemini responded with status 503');
+  });
+
+  it('reports the size of requests, also when a stream is left early', async () => {
+    const calls: AiCall[] = [];
+    const usageMetadata = { promptTokenCount: 12, candidatesTokenCount: 3, thoughtsTokenCount: 4 };
+    const chunk = { candidates: [{ content: { role: 'model', parts: [{ text: 'a' }] } }] };
+    const { llm } = gemini(
+      () =>
+        new Response(`data: ${JSON.stringify({ ...chunk, usageMetadata })}\n\n`.repeat(3), {
+          headers: { 'Content-Type': 'text/event-stream' },
+        }),
+      (call) => calls.push(call),
+    );
+    for await (const text of llm.streamText(prompt)) {
+      expect(text).toBe('a');
+      break;
+    }
+    expect(calls).toMatchObject([{ service: 'main', inputTokens: 12, outputTokens: 7 }]);
+    expect(calls[0]).not.toHaveProperty('error');
   });
 
   it('does not repeat a request that was refused', async () => {

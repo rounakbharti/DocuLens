@@ -12,6 +12,7 @@ import {
   it,
   vi,
 } from 'vitest';
+import { QuotaExhausted } from '../../src/ai/retry.js';
 import type { Embedder } from '../../src/ai/types.js';
 import { defaultLimits } from '../../src/config/limits.js';
 import {
@@ -62,15 +63,18 @@ afterAll(async () => {
 
 const work = (overrides: Partial<IngestDeps> = {}) =>
   queue.process(
-    createIngestWorker({
-      db,
-      embedder: fakeEmbedder,
-      llm: fakeLlm(),
-      logger,
-      maxCharacters: 10_000,
-      maxVisualPages: 60,
-      ...overrides,
-    }),
+    createIngestWorker(
+      {
+        db,
+        embedder: fakeEmbedder,
+        llm: fakeLlm(),
+        logger,
+        maxCharacters: 10_000,
+        maxVisualPages: 60,
+        ...overrides,
+      },
+      queue,
+    ),
   );
 
 async function upload(filename: string, data: Buffer | string, documentId?: string) {
@@ -224,6 +228,47 @@ describe('processing a document', { timeout: 30_000 }, () => {
     ]);
   });
 
+  it('waits for a new daily quota instead of failing, and then goes on by itself', async () => {
+    const { id } = await upload('Fees.pdf', await makeScan(['scan']));
+    let resetsAt = new Date(Date.now() + 24 * 60 * 60_000);
+    let usedUp = true;
+    const llm = fakeLlm({ readPage: () => 'The fee is 35 dollars.' });
+    await work({
+      llm: {
+        ...llm,
+        extractPdfPages: (...args) =>
+          usedUp ? Promise.reject(new QuotaExhausted(resetsAt)) : llm.extractPdfPages(...args),
+      },
+    });
+    const waiting = () =>
+      vi.waitFor(async () => {
+        const { latestVersion } = await read(id);
+        expect(latestVersion).toMatchObject({ status: 'queued', error: null });
+        const until = new Date(latestVersion.waitingUntil ?? 0).getTime();
+        expect(until).toBe(resetsAt.getTime() + 60_000);
+      });
+    await waiting();
+    const jobs = await admin.query<{ start_after: Date }>(
+      "select start_after from pgboss.job where name = 'ingest-version' and state = 'created'",
+    );
+    expect(jobs.rows.map((job) => job.start_after.getTime())).toEqual([
+      resetsAt.getTime() + 60_000,
+    ]);
+
+    // A day later.
+    usedUp = false;
+    resetsAt = new Date();
+    await admin.query("update pgboss.job set start_after = now() where state = 'created'");
+    expect((await settled(id, 'ready')).latestVersion.waitingUntil).toBeNull();
+  });
+
+  it('does not wait for a quota only to write a summary', async () => {
+    const { id } = await upload('a.txt', 'Some text.');
+    const generateJson = () => Promise.reject(new QuotaExhausted(new Date()));
+    await work({ llm: { ...fakeLlm(), generateJson } });
+    expect(await settled(id, 'ready')).toMatchObject({ chunkCount: 1, summary: null });
+  });
+
   it('says so when a scan cannot be read', async () => {
     const { id } = await upload('Scan.pdf', await makeScan(['scan']));
     await work({ llm: fakeLlm({ readPage: () => '' }) });
@@ -287,20 +332,23 @@ describe('processing a document', { timeout: 30_000 }, () => {
   it('stops quietly when the document is deleted halfway', async () => {
     const { id } = await upload('a.txt', 'Some text.');
     const ingest = vi.fn(
-      createIngestWorker({
-        db,
-        embedder: {
-          ...fakeEmbedder,
-          async embedDocuments(...args) {
-            await db.withUser(userId, (tx) => deleteDocument(tx, queue, id));
-            return fakeEmbedder.embedDocuments(...args);
+      createIngestWorker(
+        {
+          db,
+          embedder: {
+            ...fakeEmbedder,
+            async embedDocuments(...args) {
+              await db.withUser(userId, (tx) => deleteDocument(tx, queue, id));
+              return fakeEmbedder.embedDocuments(...args);
+            },
           },
+          llm: fakeLlm(),
+          logger,
+          maxCharacters: 10_000,
+          maxVisualPages: 60,
         },
-        llm: fakeLlm(),
-        logger,
-        maxCharacters: 10_000,
-        maxVisualPages: 60,
-      }).ingest,
+        queue,
+      ).ingest,
     );
     await queue.process({ ingest, giveUp: () => Promise.reject(new Error('not expected')) });
     await vi.waitFor(() => expect(ingest).toHaveBeenCalledOnce(), { timeout: 10_000 });

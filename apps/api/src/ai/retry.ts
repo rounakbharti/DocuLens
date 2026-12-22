@@ -11,6 +11,14 @@ export class AiServiceError extends Error {
   }
 }
 
+/** The free requests of a day are used up. Trying again only helps once there are new ones. */
+export class QuotaExhausted extends Error {
+  constructor(readonly resetsAt: Date) {
+    super('The daily quota is used up');
+    this.name = 'QuotaExhausted';
+  }
+}
+
 /** Overload, rate limits, timeouts and network failures. Anything else would just fail again. */
 export function isTemporary(err: unknown): boolean {
   if (err instanceof AiServiceError) return err.status === 429 || err.status >= 500;

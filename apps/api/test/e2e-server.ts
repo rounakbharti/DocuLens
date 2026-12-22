@@ -1,5 +1,7 @@
 import { env } from 'node:process';
 import { PostgreSqlContainer } from '@testcontainers/postgresql';
+import { nextQuotaDay } from '../src/ai/quota-day.js';
+import { QuotaExhausted } from '../src/ai/retry.js';
 import { createApp } from '../src/app.js';
 import { defaultLimits } from '../src/config/limits.js';
 import { createDatabase } from '../src/db/client.js';
@@ -19,18 +21,32 @@ app.password = 'doculens_app';
 await runMigrations({ adminUrl, appUrl: app.href });
 
 const logger = createLogger('warn');
-const ai = { ...fakeAi, llm: fakeLlm({ delayMs: 10 }) };
+const llm = fakeLlm({ delayMs: 10 });
+const ai = {
+  ...fakeAi,
+  llm: {
+    ...llm,
+    streamText(...args: Parameters<typeof llm.streamText>) {
+      // Lets a test see what happens when there are no free requests left.
+      if (args[0].user.includes('parking quota?')) throw new QuotaExhausted(nextQuotaDay());
+      return llm.streamText(...args);
+    },
+  },
+};
 const db = createDatabase(app.href, logger);
 const queue = await startIngestQueue(app.href, logger);
 await queue.process(
-  createIngestWorker({
-    db,
-    embedder: ai.embedder,
-    llm: ai.llm,
-    logger,
-    maxCharacters: defaultLimits.charactersPerDocument,
-    maxVisualPages: defaultLimits.visualPagesPerDocument,
-  }),
+  createIngestWorker(
+    {
+      db,
+      embedder: ai.embedder,
+      llm: ai.llm,
+      logger,
+      maxCharacters: defaultLimits.charactersPerDocument,
+      maxVisualPages: defaultLimits.visualPagesPerDocument,
+    },
+    queue,
+  ),
 );
 
 createApp({

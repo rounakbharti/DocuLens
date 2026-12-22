@@ -100,10 +100,12 @@ describe('row-level security', () => {
     expect(await count()).toBe(0);
   });
 
-  it('is enabled and forced on every table', async () => {
+  it('is enabled and forced on every table with user data', async () => {
     const { rows } = await app.query(
       `select relname from pg_class c
         where relnamespace = 'public'::regnamespace and relkind in ('r', 'p')
+          -- Only counts requests, for all users together.
+          and relname <> 'ai_usage'
           and not (relrowsecurity and relforcerowsecurity
                    and exists (select from pg_policy where polrelid = c.oid))`,
     );

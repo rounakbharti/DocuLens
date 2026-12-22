@@ -8,8 +8,10 @@ import {
 } from '@doculens/shared';
 import { Router } from 'express';
 import { z } from 'zod';
+import { QuotaExhausted } from '../ai/retry.js';
 import type { SessionCookie } from '../auth/session-cookie.js';
 import type { Limits } from '../config/limits.js';
+import { answerKeyFor, findAnswer } from '../conversations/reuse.js';
 import {
   createConversation,
   deleteConversation,
@@ -24,7 +26,7 @@ import { HttpError } from '../lib/http-error.js';
 import { parseBody } from '../lib/validate.js';
 import { rateLimitBy } from '../middleware/rate-limit.js';
 import { currentUserId, requireAuth } from '../middleware/require-auth.js';
-import { answerQuestion, newDraft, type AnswerDeps } from '../rag/answer.js';
+import { answerQuestion, newDraft, publicCitations, type AnswerDeps } from '../rag/answer.js';
 
 interface ConversationsDeps extends AnswerDeps {
   cookie: SessionCookie;
@@ -57,7 +59,7 @@ function parseId(value: unknown): string {
 }
 
 export function conversationsRouter({ cookie, limits, ...deps }: ConversationsDeps): Router {
-  const { db, logger } = deps;
+  const { db } = deps;
   const router = Router();
 
   router.use(requireAuth(db, cookie));
@@ -115,33 +117,52 @@ export function conversationsRouter({ cookie, limits, ...deps }: ConversationsDe
       const userId = currentUserId(req);
       const askedAt = new Date();
       // Before the stream starts, so that a missing conversation is a normal 404.
-      const history = await db.withUser(userId, (tx) => getHistory(tx, conversationId));
+      const { history, answerKey, known } = await db.withUser(userId, async (tx) => {
+        const history = await getHistory(tx, conversationId);
+        const answerKey = await answerKeyFor(tx, { text: content, documentIds, history });
+        return { history, answerKey, known: await findAnswer(tx, answerKey) };
+      });
 
       const stream = openEventStream<ChatEvent>(res);
-      const answer = newDraft();
-      const save = () =>
+      const answer = known ?? newDraft();
+      const save = (retryAt?: Date) =>
         db.withUser(userId, (tx) =>
-          saveTurn(tx, { conversationId, userId, question: content, askedAt, answer }),
+          saveTurn(tx, {
+            conversationId,
+            userId,
+            question: content,
+            askedAt,
+            answer,
+            answerKey,
+            retryAt,
+          }),
         );
       try {
-        await answerQuestion(
-          deps,
-          { userId, text: content, documentIds, history },
-          answer,
-          (event) => stream.send(event),
-          stream.signal,
-        );
+        if (known) {
+          stream.send({ type: 'citations', citations: publicCitations(known.citations) });
+          stream.send({ type: 'delta', text: known.content });
+        } else {
+          await answerQuestion(
+            { ...deps, logger: req.log },
+            { userId, text: content, documentIds, history },
+            answer,
+            (event) => stream.send(event),
+            stream.signal,
+          );
+        }
         stream.send({ type: 'done', message: await save() });
       } catch (err) {
+        const retryAt = err instanceof QuotaExhausted ? err.resetsAt : undefined;
         if (!stream.signal.aborted) {
-          logger.error({ err }, 'could not answer a question');
+          if (retryAt) req.log.warn({ retryAt }, 'the ai quota is used up');
+          else req.log.error({ err }, 'could not answer a question');
           answer.status = 'error';
         }
         // Keeps the question, and as much of the answer as there is.
-        await save().catch((saveError: unknown) => {
+        await save(retryAt).catch((saveError: unknown) => {
           // The conversation may have been deleted in the meantime.
           if (saveError instanceof HttpError) return;
-          logger.error({ err: saveError }, 'could not save an unfinished answer');
+          req.log.error({ err: saveError }, 'could not save an unfinished answer');
         });
         stream.send({ type: 'error', message: 'Something went wrong. Try asking again.' });
       }

@@ -70,11 +70,12 @@ async function readMessages(tx: Tx, conversationId: string): Promise<Message[]> 
     .where(eq(messages.conversationId, conversationId))
     .orderBy(asc(citations.position));
 
-  return rows.map(({ id, role, content, status, createdAt }) => ({
+  return rows.map(({ id, role, content, status, retryAt, createdAt }) => ({
     id,
     role,
     content,
     status,
+    retryAt: retryAt?.toISOString() ?? null,
     createdAt: createdAt.toISOString(),
     citations: cited.flatMap(({ messageId, ...citation }) => (messageId === id ? citation : [])),
   }));
@@ -126,11 +127,27 @@ export interface FinishedTurn {
   question: string;
   askedAt: Date;
   answer: AnswerDraft;
+  /** Lets the same question reuse the answer. */
+  answerKey?: string | undefined;
+  /** When asking again makes sense, if there is no answer because the daily quota is used up. */
+  retryAt?: Date | undefined;
+}
+
+/** An attempt that failed without a word of an answer makes way when the question is repeated. */
+async function deleteFailedAttempt(tx: Tx, conversationId: string, question: string) {
+  const [answer, asked] = await tx
+    .select()
+    .from(messages)
+    .where(eq(messages.conversationId, conversationId))
+    .orderBy(desc(messages.createdAt))
+    .limit(2);
+  if (answer?.status !== 'error' || answer.content !== '' || asked?.content !== question) return;
+  await tx.delete(messages).where(inArray(messages.id, [answer.id, asked.id]));
 }
 
 /** Saves a question together with its answer. */
 export async function saveTurn(tx: Tx, turn: FinishedTurn): Promise<Message> {
-  const { conversationId, userId, question, askedAt, answer } = turn;
+  const { conversationId, userId, question, askedAt, answer, answerKey, retryAt } = turn;
   await lockUser(tx);
   const { rowCount } = await tx
     .update(conversations)
@@ -142,6 +159,7 @@ export async function saveTurn(tx: Tx, turn: FinishedTurn): Promise<Message> {
     .set({ title: titleFrom(question) })
     .where(and(eq(conversations.id, conversationId), eq(conversations.title, UNTITLED)));
 
+  await deleteFailedAttempt(tx, conversationId, question);
   await tx
     .insert(messages)
     .values({ conversationId, userId, role: 'user', content: question, createdAt: askedAt });
@@ -153,6 +171,8 @@ export async function saveTurn(tx: Tx, turn: FinishedTurn): Promise<Message> {
       role: 'assistant',
       content: answer.content,
       status: answer.status,
+      retryAt: answer.status === 'error' ? retryAt : null,
+      answerKey: answer.status === 'answered' ? answerKey : null,
       // After the question, even when the clock hasn't moved in between.
       createdAt: new Date(Math.max(Date.now(), askedAt.getTime() + 1)),
     })
