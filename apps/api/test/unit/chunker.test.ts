@@ -114,6 +114,20 @@ describe('chunkDocument', () => {
     expect(paths).toEqual(['Fees > Table 2: Late fees', 'Fees']);
   });
 
+  it('files the next page of a table under the same caption', () => {
+    const table = (item: string) => `| Item | Fee |\n| --- | --- |\n| ${item} | $50 |`;
+    const chunks = chunkDocument([
+      { page: 1, text: `Table 2: Late fees\n\n${table('Rent')}` },
+      { page: 2, text: `${table('Water')}\n\nAn ordinary sentence.\n\n${table('Keys')}` },
+    ]);
+    const tables = chunks.filter(({ kind }) => kind === 'table');
+    expect(tables.map(({ sectionPath }) => sectionPath)).toEqual([
+      'Table 2: Late fees',
+      'Table 2: Late fees',
+      null,
+    ]);
+  });
+
   it('splits a long table between rows and repeats its header', () => {
     const head = '| Item | Description | Fee |\n| --- | --- | --- |';
     const rows = Array.from({ length: 200 }, (_, i) => `| Item ${i} | ${sentence(i)} | $${i} |`);

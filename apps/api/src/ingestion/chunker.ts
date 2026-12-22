@@ -6,7 +6,7 @@ import type { ExtractedPage } from './extract/index.js';
 
 export const TARGET_TOKENS = 600;
 export const MAX_TOKENS = 800;
-const OVERLAP_TOKENS = 80;
+export const OVERLAP_TOKENS = 80;
 /** Shorter sections are kept together with the next one. */
 const MIN_SECTION_TOKENS = 100;
 const MAX_HEADING_TOKENS = 60;
@@ -207,9 +207,14 @@ export function chunkDocument(pages: Page[]): Chunk[] {
   };
 
   const blocks = parseBlocks(pages);
+  let previousTable: { header: string; caption: string | undefined; next: number } | undefined;
   for (const [i, block] of blocks.entries()) {
     if (block.kind === 'table') {
-      const caption = captionOf(blocks[i - 1]);
+      const [header = ''] = block.text.split('\n');
+      // On its next page, a table repeats its header but not its caption.
+      const continued = previousTable?.next === i && previousTable.header === header;
+      const caption = continued ? previousTable?.caption : captionOf(blocks[i - 1]);
+      previousTable = { header, caption, next: i + 1 };
       const table = caption ? { ...block, path: [...block.path, caption] } : block;
       // A heading directly above the table is already in the table's section path.
       if (current.some(({ kind }) => kind !== 'heading')) flush();

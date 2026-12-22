@@ -125,6 +125,8 @@ export function layOutPage(items: TextItem[], width: number): PageLayout {
   return { width, lines: best.lines };
 }
 
+/** From how many cells on a line looks like a row of a table. */
+const TABLE_CELLS = 3;
 const EDGE_LINES = 2;
 
 /** Removes headers and footers: lines at the edge of a page that most of the pages share. */
@@ -151,10 +153,15 @@ export function stripRepeatedEdges(pages: PageLayout[]): PageLayout[] {
   });
 }
 
-/** The size most of the document's text is set in. */
+/**
+ * The size most of the document's text is set in. Tables are often in smaller print, and next to
+ * long ones, normal paragraphs would look like headings. So they only count if there is nothing else.
+ */
 export function bodySize(pages: PageLayout[]): number {
+  const lines = pages.flatMap((page) => page.lines);
+  const prose = lines.filter((line) => line.cells.length < TABLE_CELLS);
   const characters = new Map<number, number>();
-  for (const line of pages.flatMap((page) => page.lines)) {
+  for (const line of prose.length > 0 ? prose : lines) {
     const size = Math.round(line.size * 2) / 2;
     characters.set(size, (characters.get(size) ?? 0) + lineText(line).length);
   }
@@ -170,7 +177,6 @@ function headingLevel(line: Line, body: number): number | undefined {
   return ratio >= 1.12 ? 3 : undefined;
 }
 
-const TABLE_CELLS = 3;
 const TABLE_ROWS = 3;
 const BULLET = /^[•◦▪‣●○■∙·–]\s*/;
 const LIST_ITEM = /^(-|\(?(\d{1,3}|[a-z]|[ivx]{2,4})[.)])\s/i;

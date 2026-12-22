@@ -34,6 +34,23 @@ describe('PDF extraction', () => {
     );
   });
 
+  it('does not take text for headings when most of the page is a table in small print', async () => {
+    const rows = Array.from({ length: 12 }, (_, i) =>
+      [`Town number ${i}`, 'Northern region', `${i}.5 percent`].map((text, column) => ({
+        text,
+        x: LEFT + column * 150,
+        y: 200 + i * 14,
+        size: 9,
+      })),
+    );
+    const [page] = await readPdf([
+      { text: 'Towns', x: LEFT, y: 60, size: 20 },
+      ...lines(['The rate differs between towns.']),
+      ...rows.flat(),
+    ]);
+    expect(page?.text).toMatch(/^# Towns\n\nThe rate differs between towns\.\n\n\| Town number 0/);
+  });
+
   it('joins the pieces of a line whatever order they are stored in', async () => {
     const [page] = await readPdf([
       { text: 'monthly.', x: 160, y: 100 },
