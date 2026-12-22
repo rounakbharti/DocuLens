@@ -1,22 +1,48 @@
 'use client';
 
 import type { DocumentSummary } from '@doculens/shared';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { useCallback, useRef, useState } from 'react';
 import { useToast } from '@/components/toasts';
 import { apiRequest, errorMessage } from '@/lib/api';
 import { ConflictDialog } from './conflict-dialog';
 import { DeleteDialog } from './delete-dialog';
 import { DetailsDialog } from './details-dialog';
-import { DocumentRow } from './document-row';
+import { DocumentCard } from './document-card';
 import { UploadList } from './upload-list';
 import { acceptedTypes, UploadZone } from './upload-zone';
 import { useDocuments } from './use-documents';
 import { useUploads } from './use-uploads';
 
+/** Sheets with a lens on them that has nothing to look at yet. */
+function EmptyPicture() {
+  return (
+    <svg viewBox="0 0 160 120" aria-hidden="true" className="mx-auto w-44 fill-surface">
+      <g className="stroke-line-strong" strokeWidth="2">
+        <rect x="34" y="22" width="62" height="80" rx="6" transform="rotate(-9 65 62)" />
+        <rect x="52" y="16" width="62" height="80" rx="6" transform="rotate(5 83 56)" />
+        <path
+          d="M66 34h36M65 44h36M64 54h22"
+          strokeWidth="4"
+          strokeLinecap="round"
+          className="stroke-line"
+        />
+      </g>
+      <circle cx="104" cy="74" r="25" strokeWidth="5" className="fill-brand-soft stroke-brand" />
+      <path d="m122 92 16 16" strokeWidth="7" strokeLinecap="round" className="stroke-brand" />
+      <path d="M92 74h24" stroke="#ffe27a" strokeWidth="6" strokeLinecap="round" />
+    </svg>
+  );
+}
+
 export function DocumentLibrary({ initial }: { initial: DocumentSummary[] }) {
   const toast = useToast();
   const [deleting, setDeleting] = useState<DocumentSummary>();
-  const [openId, setOpenId] = useState<string>();
+  const router = useRouter();
+  // The search links to a document this way.
+  const linkedId = useSearchParams().get('open') ?? undefined;
+  const [clickedId, setClickedId] = useState<string>();
+  const openId = clickedId ?? linkedId;
   const versionInput = useRef<HTMLInputElement>(null);
   const versionOf = useRef<string>(undefined);
 
@@ -58,31 +84,21 @@ export function DocumentLibrary({ initial }: { initial: DocumentSummary[] }) {
       />
 
       {documents.length === 0 ? (
-        <div className="mx-auto max-w-md py-14 text-center">
-          <svg
-            viewBox="0 0 48 48"
-            aria-hidden="true"
-            className="mx-auto size-12 fill-none stroke-stone-400"
-          >
-            <path d="M12 6h16l8 8v28H12z" strokeWidth="2" strokeLinejoin="round" />
-            <path d="M28 6v8h8M18 24h12M18 30h12M18 36h7" strokeWidth="2" strokeLinecap="round" />
-          </svg>
-          <h2 className="mt-4 font-semibold">Nothing here yet</h2>
-          <p className="mt-1 text-sm leading-6 text-stone-600">
+        <div className="mx-auto max-w-md animate-rise py-14 text-center">
+          <EmptyPicture />
+          <h2 className="mt-6 font-serif text-2xl font-medium tracking-tight">Nothing here yet</h2>
+          <p className="mt-2 leading-7 text-muted">
             Add your first document, such as a contract, a report or your notes. Once it is ready,
             you can ask questions about it.
           </p>
         </div>
       ) : (
-        <ul
-          aria-label="Your documents"
-          className="mt-6 divide-y divide-stone-200 rounded-xl border border-stone-200 bg-white"
-        >
+        <ul aria-label="Your documents" className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {documents.map((document) => (
-            <DocumentRow
+            <DocumentCard
               key={document.id}
               document={document}
-              onOpen={() => setOpenId(document.id)}
+              onOpen={() => setClickedId(document.id)}
               onRetry={() =>
                 void retry(document).catch((err) => toast(errorMessage(err), { failed: true }))
               }
@@ -125,7 +141,10 @@ export function DocumentLibrary({ initial }: { initial: DocumentSummary[] }) {
           key={open.id}
           document={open}
           onRetry={() => retry(open)}
-          onClose={() => setOpenId(undefined)}
+          onClose={() => {
+            setClickedId(undefined);
+            if (linkedId) router.replace('/app', { scroll: false });
+          }}
         />
       )}
       {deleting && !undecided && (

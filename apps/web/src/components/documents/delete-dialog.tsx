@@ -46,15 +46,15 @@ export function DeleteDialog({ document, onDeleted, onCancel }: DeleteDialogProp
         This removes the file, all its versions and everything DocuLens made from them, including
         the quotes shown as sources. It can’t be undone.
       </p>
-      <label className="mt-4 flex items-start gap-3 rounded-lg border border-stone-200 p-3">
+      <label className="mt-4 flex items-start gap-3 rounded-lg border border-line p-3">
         <input
           type="checkbox"
           checked={deleteConversations}
           onChange={(event) => setDeleteConversations(event.target.checked)}
-          className="mt-1 size-4 shrink-0 accent-stone-900"
+          className="mt-1 size-4 shrink-0 accent-brand"
         />
         <span>
-          <span className="font-medium text-stone-900">
+          <span className="font-medium text-ink">
             Also delete conversations that used this document
           </span>
           <span className="block">
@@ -63,7 +63,7 @@ export function DeleteDialog({ document, onDeleted, onCancel }: DeleteDialogProp
         </span>
       </label>
       {failure && (
-        <p role="alert" className="mt-3 text-red-700">
+        <p role="alert" className="mt-3 text-danger">
           {failure}
         </p>
       )}

@@ -15,8 +15,8 @@ interface DetailsDialogProps {
 function Fact({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div>
-      <dt className="text-stone-500">{label}</dt>
-      <dd className="font-medium text-stone-900">{children}</dd>
+      <dt className="text-faint">{label}</dt>
+      <dd className="font-medium text-ink">{children}</dd>
     </div>
   );
 }
@@ -58,8 +58,8 @@ function Versions({ detail, onChange }: VersionsProps) {
 
   return (
     <section className="mt-6">
-      <h3 className="font-semibold text-stone-900">Versions</h3>
-      <ul aria-label="Versions" className="mt-1 divide-y divide-stone-200">
+      <h3 className="font-semibold text-ink">Versions</h3>
+      <ul aria-label="Versions" className="mt-1 divide-y divide-line">
         {versions.map((version) => (
           <li key={version.id} className="py-2">
             <div className="flex flex-wrap items-baseline justify-between gap-x-3">
@@ -67,15 +67,15 @@ function Versions({ detail, onChange }: VersionsProps) {
                 href={`/api/documents/${id}/versions/${version.id}/file`}
                 target="_blank"
                 rel="noreferrer"
-                className="font-medium text-stone-900 underline underline-offset-4"
+                className="font-medium text-ink underline underline-offset-4"
               >
                 Version {version.versionNo}
               </a>
-              <span className={version.id === active?.id ? 'font-medium text-green-800' : ''}>
+              <span className={version.id === active?.id ? 'font-medium text-ok' : ''}>
                 {stateOf(version)}
               </span>
             </div>
-            <span className="block text-stone-500">
+            <span className="block text-faint">
               {version.filename} · {formatBytes(version.sizeBytes)} ·{' '}
               {formatDate(version.createdAt)}
             </span>
@@ -86,13 +86,13 @@ function Versions({ detail, onChange }: VersionsProps) {
         <button
           type="button"
           onClick={() => setStep('confirm')}
-          className={`${secondaryButton} mt-3 text-red-700`}
+          className={`${secondaryButton} mt-3 text-danger`}
         >
           Delete old versions
         </button>
       )}
       {step !== 'idle' && (
-        <div className="mt-3 rounded-lg border border-red-200 bg-red-50 p-4 text-red-950">
+        <div className="mt-3 rounded-lg border border-danger-line bg-danger-soft p-4 text-danger">
           <p>
             Delete everything before version {active?.versionNo}? Past answers lose the quotes that
             came from it. This can’t be undone.
@@ -119,7 +119,7 @@ function Versions({ detail, onChange }: VersionsProps) {
         </div>
       )}
       {failure && (
-        <p role="alert" className="mt-3 text-red-700">
+        <p role="alert" className="mt-3 text-danger">
           {failure}
         </p>
       )}
@@ -180,10 +180,10 @@ export function DetailsDialog({ document, onRetry, onClose }: DetailsDialogProps
       }
     >
       {latest.status === 'failed' && latest.error && (
-        <p className="mb-4 rounded-lg bg-red-50 px-4 py-3 text-red-800">{latest.error}</p>
+        <p className="mb-4 rounded-lg bg-danger-soft px-4 py-3 text-danger">{latest.error}</p>
       )}
       {failure && (
-        <p role="alert" className="mb-4 text-red-700">
+        <p role="alert" className="mb-4 text-danger">
           {failure}
         </p>
       )}
@@ -201,19 +201,19 @@ export function DetailsDialog({ document, onRetry, onClose }: DetailsDialogProps
       {!detail && !failure && (
         <div role="status" className="mt-6 animate-pulse space-y-2">
           <span className="sr-only">Loading details…</span>
-          <div className="h-4 w-24 rounded bg-stone-200" />
-          <div className="h-4 rounded bg-stone-200" />
-          <div className="h-4 w-3/4 rounded bg-stone-200" />
+          <div className="h-4 w-24 rounded bg-line" />
+          <div className="h-4 rounded bg-line" />
+          <div className="h-4 w-3/4 rounded bg-line" />
         </div>
       )}
 
       {detail?.summary && (
         <section className="mt-6">
-          <h3 className="font-semibold text-stone-900">Summary</h3>
+          <h3 className="font-semibold text-ink">Summary</h3>
           <p className="mt-1">{detail.summary}</p>
           <ul aria-label="Topics" className="mt-3 flex flex-wrap gap-2">
             {detail.keyTopics.map((topic) => (
-              <li key={topic} className="rounded-full bg-stone-100 px-3 py-0.5 text-stone-700">
+              <li key={topic} className="rounded-full bg-hover px-3 py-0.5 text-muted">
                 {topic}
               </li>
             ))}
@@ -223,7 +223,7 @@ export function DetailsDialog({ document, onRetry, onClose }: DetailsDialogProps
 
       {detail && detail.notes.length > 0 && (
         <section className="mt-6">
-          <h3 className="font-semibold text-stone-900">Good to know</h3>
+          <h3 className="font-semibold text-ink">Good to know</h3>
           <ul className="mt-1 list-disc space-y-1 pl-5">
             {detail.notes.map((note) => (
               <li key={note}>{note}</li>

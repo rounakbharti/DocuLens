@@ -2,6 +2,7 @@
 
 import { FILE_TYPES, MAX_FILE_BYTES } from '@doculens/shared';
 import { useState, type DragEvent } from 'react';
+import { Icon } from '@/components/icons';
 import { formatBytes } from '@/lib/format';
 import { useHydrated } from '@/lib/use-hydrated';
 
@@ -28,7 +29,8 @@ export function UploadZone({ onFiles }: { onFiles: (files: File[]) => void }) {
       }}
       onDragLeave={() => setDragging(false)}
       onDrop={handleDrop}
-      className={`block cursor-pointer rounded-xl border-2 border-dashed px-6 py-10 text-center transition-colors focus-within:border-stone-900 hover:border-stone-500 ${dragging ? 'border-stone-900 bg-stone-100' : 'border-stone-300 bg-white'}`}
+      data-dragging={dragging || undefined}
+      className="group flex cursor-pointer flex-col items-center gap-4 rounded-2xl border-2 border-dashed border-line-strong bg-surface px-6 py-9 text-center transition focus-within:border-brand hover:border-brand hover:bg-brand-soft/40 data-dragging:scale-[1.01] data-dragging:border-solid data-dragging:border-brand data-dragging:bg-brand-soft data-dragging:shadow-lift sm:flex-row sm:text-left"
     >
       <input
         type="file"
@@ -42,11 +44,20 @@ export function UploadZone({ onFiles }: { onFiles: (files: File[]) => void }) {
           event.target.value = '';
         }}
       />
-      <span className="font-medium">
-        <span className="underline underline-offset-4">Choose files</span> or drop them here
+      <span
+        aria-hidden="true"
+        className="flex size-14 shrink-0 items-center justify-center rounded-full bg-brand-soft text-brand-ink transition duration-300 group-hover:-translate-y-0.5 group-data-dragging:scale-125 group-data-dragging:bg-brand group-data-dragging:text-on-brand"
+      >
+        <Icon name="upload" className="size-6" />
       </span>
-      <span className="mt-1 block text-sm text-stone-500">
-        PDF, DOCX, TXT or MD, up to {formatBytes(MAX_FILE_BYTES)} each
+      <span>
+        <span className="text-lg font-medium">
+          <span className="text-brand-ink underline underline-offset-4">Choose files</span> or drop
+          them here
+        </span>
+        <span className="mt-1 block text-sm text-faint">
+          PDF, DOCX, TXT or MD, up to {formatBytes(MAX_FILE_BYTES)} each
+        </span>
       </span>
     </label>
   );
