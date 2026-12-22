@@ -15,6 +15,7 @@
     "test": "turbo run test",
     "test:live": "pnpm --filter @doculens/api test:live",
     "e2e": "turbo run e2e",
+    "eval": "pnpm --filter @doculens/api eval",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "db:up": "docker compose up -d --wait db",

@@ -16,3 +16,6 @@ next-env.d.ts
 # Playwright
 test-results/
 playwright-report/
+
+# Replies of the AI services, kept by the evaluation
+apps/api/eval/.cache/

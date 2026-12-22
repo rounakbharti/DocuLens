@@ -61,9 +61,9 @@ Each question goes through the same steps:
 2. **Search.** Passages are found by meaning (pgvector) and by words (Postgres full-text search), and the two rankings are combined with reciprocal rank fusion. Only the current version of each document is searched, and the search can be limited to chosen documents.
 3. **Rerank.** Voyage reranks the best 30 passages. Up to eight go to the model, with at most four from one document if others match too. If even the best one scores below `GATE_THRESHOLD`, the model isn't asked and DocuLens says that it couldn't find an answer.
 4. **Answer.** Gemini answers in sentences, each with a word-for-word quote from a passage. If documents disagree, it gives each answer with its own source.
-5. **Check.** Before a sentence is shown, the API looks up its quotes in the passages and checks that every number in the sentence is also in a quote. For a quote from a table, the header of a column counts too, but only for the values below it. Amounts, dates and times may be written differently, as in "$1,250" and "1250 dollars", but not have another value. Other sentences are left out. If none are left, DocuLens says that it couldn't find an answer and offers the closest passages, marked as not being one.
+5. **Check.** Before a sentence is shown, the API looks up its quotes in the passages and checks that every number in the sentence is also in a quote. If one is missing, the quote is extended to the whole sentence it was taken from, and checked again. For a quote from a table, the header of a column counts too, but only for the values below it, and so does a year in its caption. Amounts, dates and times may be written differently, as in "$1,250" and "1250 dollars", but not have another value. Other sentences are left out. If none are left, DocuLens says that it couldn't find an answer and offers the closest passages, marked as not being one.
 
-The only sentence allowed without a quote has a fixed form, "The documents don't say …", and appears only next to a proven one.
+The only sentence allowed without a quote has a fixed form, "The documents don't say …", and appears only next to a proven one. It can't contain numbers that aren't in the question.
 
 These checks prove that the quotes are real and the numbers match them. They don't prove that a sentence draws the right conclusion, which is why a click on a citation opens the passage with the quote highlighted.
 
@@ -102,6 +102,7 @@ Every table is protected by Postgres row-level security. The API connects as `do
 | `pnpm test`        | Run the tests, needs Docker            |
 | `pnpm test:live`   | Try the AI services with your keys     |
 | `pnpm e2e`         | Run the browser tests, needs Docker    |
+| `pnpm eval`        | Measure the quality of the answers     |
 | `pnpm db:up`       | Start Postgres in Docker               |
 | `pnpm db:migrate`  | Apply database migrations              |
 | `pnpm db:generate` | Create a migration from schema changes |

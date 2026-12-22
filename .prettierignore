@@ -8,3 +8,6 @@ next-env.d.ts
 apps/api/drizzle/meta
 test-results
 playwright-report
+apps/api/eval/fixtures
+apps/api/eval/results
+apps/api/eval/.cache

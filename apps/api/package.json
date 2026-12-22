@@ -12,6 +12,7 @@
     "test": "vitest run --project unit --project integration",
     "test:unit": "vitest run --project unit",
     "test:live": "vitest run --project live",
+    "eval": "tsx eval/run.ts",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "tsx src/migrate.ts",
     "reindex": "tsx src/reindex.ts",
