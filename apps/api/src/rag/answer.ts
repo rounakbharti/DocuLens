@@ -134,8 +134,9 @@ function withoutSourceIds({ text, citations }: AnswerSentence, sources: Source[]
 function isProven(text: string, cited: AnswerCitation[]): boolean {
   const evidence = cited.flatMap(({ quote, passage, section }) => {
     if (quote === null) return [];
-    const quoted = [quote, ...quotedHeaders(text, quote, passage ?? '')];
-    return [...quoted, ...yearAbove(section, quoted)];
+    const context = passage ?? '';
+    const quoted = [quote, ...quotedHeaders(text, quote, context)];
+    return [...quoted, ...yearAbove(section, quoted, context)];
   });
   return cited.length > 0 && numbersAreQuoted(text, evidence);
 }

@@ -79,16 +79,57 @@ describe('yearAbove', () => {
   const caption = 'Towns > Table 3: Unemployment by town, 2024';
 
   it('knows the year from the caption of a table', () => {
-    expect(yearAbove(caption, ['Saltmarsh | 9.7%'])).toEqual(['2024']);
+    expect(yearAbove(caption, ['Saltmarsh | 9.7%'], '')).toEqual(['2024']);
   });
 
   it('leaves it to the quote or the column when they name a year', () => {
-    expect(yearAbove(caption, ['Saltmarsh | 9.7%', '2023 Total'])).toEqual([]);
-    expect(yearAbove(caption, ['In 2023 it was 9.7%'])).toEqual([]);
+    expect(yearAbove(caption, ['Saltmarsh | 9.7%', '2023 Total'], '')).toEqual([]);
+    expect(yearAbove(caption, ['In 2023 it was 9.7%'], '')).toEqual([]);
+  });
+
+  describe('for a row with a year in another column', () => {
+    const stations = `| Station | District | In service since | Downtime (hours) |
+| --- | --- | --- | --- |
+| Mallow Bridge | North | 1965 | 24 |
+| Marten Beck | West | 1978 | 61 |`;
+    const quote = 'Mallow Bridge | North | 1965 | 24';
+    const proves = (sentence: string, section: string | null, row: string, passage: string) => {
+      const evidence = [row, ...quotedHeaders(sentence, row, passage)];
+      return numbersAreQuoted(sentence, [...evidence, ...yearAbove(section, evidence, passage)]);
+    };
+    const claim = 'Mallow Bridge had 24 hours of downtime in 2025.';
+
+    it('takes the year of the values from the caption', () => {
+      expect(proves(claim, 'Table 4. Pumping stations in 2025', quote, stations)).toBe(true);
+    });
+
+    it('rejects a year that only the question named', () => {
+      expect(proves(claim, 'Pumping stations', quote, stations)).toBe(false);
+      expect(proves(claim, null, quote, stations)).toBe(false);
+      expect(proves(claim, 'Table 4. Pumping stations in 2023', quote, stations)).toBe(false);
+    });
+
+    it('trusts a column that dates the row over the caption', () => {
+      const caption = 'Table 1. Unemployment up to 2025';
+      const sentence = 'The rate in Saltmarsh was 9.7% in 2025.';
+      for (const header of ['Year', 'Reporting period', 'Survey date', 'Jahr', '']) {
+        const passage = `| Town | ${header} | Rate |\n| --- | --- | --- |\n| Saltmarsh | 2023 | 9.7% |`;
+        expect(proves(sentence, caption, 'Saltmarsh | 2023 | 9.7%', passage), header).toBe(false);
+      }
+      const byYear = '| Results | Rate |\n| --- | --- |\n| 2023 | 9.7% |\n| 2024 | 9.1% |';
+      expect(proves('The rate was 9.7% in 2025.', caption, '2023 | 9.7%', byYear)).toBe(false);
+    });
+
+    it('trusts a column that has the year of the caption among others', () => {
+      const passage =
+        '| Town | Survey | Rate |\n| --- | --- | --- |\n| Saltmarsh | 2023 | 9.7% |\n| Saltmarsh | 2025 | 8.2% |';
+      const sentence = 'The rate in Saltmarsh was 9.7% in 2025.';
+      expect(proves(sentence, 'Rates in 2025', 'Saltmarsh | 2023 | 9.7%', passage)).toBe(false);
+    });
   });
 
   it('does not choose between several years', () => {
-    expect(yearAbove('Wages, 2023 and 2024', ['Retail | 2,210'])).toEqual([]);
-    expect(yearAbove(null, ['Retail | 2,210'])).toEqual([]);
+    expect(yearAbove('Wages, 2023 and 2024', ['Retail | 2,210'], '')).toEqual([]);
+    expect(yearAbove(null, ['Retail | 2,210'], '')).toEqual([]);
   });
 });

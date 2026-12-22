@@ -143,17 +143,88 @@ export function numbersAreQuoted(sentence: string, quotes: string[]): boolean {
   );
 }
 
+interface QuotedRows {
+  headers: string[];
+  /** Every row that the passage shows below them. */
+  rows: string[][];
+  /** The whole rows that the quote touches. */
+  quoted: string[][];
+  /** Whether the quote is from these rows only. */
+  isAll: boolean;
+}
+
+function quotedRows(quote: string, passage: string): QuotedRows | undefined {
+  const lines = passage.split('\n');
+  const separator = lines.findIndex(isTableSeparator);
+  const parts = quote.split(' … ');
+  const start = passage.indexOf(parts[0] ?? '');
+  if (separator < 1 || start === -1) return undefined;
+  const end = passage.indexOf(parts.at(-1) ?? '', start) + (parts.at(-1)?.length ?? 0);
+
+  const found: QuotedRows = {
+    headers: tableCells(lines[separator - 1] ?? ''),
+    rows: [],
+    quoted: [],
+    isAll: true,
+  };
+  let offset = 0;
+  lines.forEach((line, i) => {
+    const isQuoted = offset < end && offset + line.length > start;
+    offset += line.length + 1;
+    if (i > separator && isTableRow(line)) {
+      const cells = tableCells(line);
+      found.rows.push(cells);
+      if (isQuoted) found.quoted.push(cells);
+    } else if (isQuoted) {
+      found.isAll = false;
+    }
+  });
+  return found;
+}
+
 const YEAR = /\b(?:19|20)\d\d\b/g;
+const yearsIn = (text: string | null | undefined): string[] => text?.match(YEAR) ?? [];
+
+/** Headers of columns that say when the values of a row are from. */
+const DATES_ROWS =
+  /(?<!\p{L})(?:years?|fy|fiscal|dates?|days?|weeks?|months?|quarters?|periods?|seasons?|as (?:of|at)|datum|monat|zeitraum|fecha|año|année|anno|ano)(?!\p{L})|jahr/iu;
+
+/**
+ * Whether a quoted row has a year that its values may be from. A year in another kind of column,
+ * such as "In service since", describes something else. In case of doubt, it is taken for one.
+ */
+function hasOwnYear({ headers, rows, quoted }: QuotedRows, yearOfTable: string): boolean {
+  return quoted.some((cells) =>
+    cells.some((cell, column) => {
+      if (yearsIn(cell).length === 0) return false;
+      const header = headers[column] ?? '';
+      return (
+        column === 0 ||
+        header === '' ||
+        DATES_ROWS.test(header) ||
+        // The rows seem to be from different years, and this one isn't from the table's.
+        rows.some((row) => yearsIn(row[column]).includes(yearOfTable))
+      );
+    }),
+  );
+}
 
 /**
  * The year that a passage is about according to its headings or its caption, as in "Wages by
- * sector, 2024". It only counts if there is just one, and none in the quote or the headers of its
- * columns, which would be more exact.
+ * sector, 2024". It only counts if there is just one, and if the evidence, which is a quote and
+ * the headers of its columns, has none of its own. That one would be more exact.
  */
-export function yearAbove(section: string | null, evidence: string[]): string[] {
-  if (evidence.some((text) => text.match(YEAR))) return [];
-  const years = [...new Set(section?.match(YEAR))];
-  return years.length === 1 ? years : [];
+export function yearAbove(section: string | null, evidence: string[], passage: string): string[] {
+  const years = [...new Set(yearsIn(section))];
+  const [year] = years;
+  if (year === undefined || years.length > 1) return [];
+
+  const [quote = '', ...headers] = evidence;
+  if (headers.some((header) => yearsIn(header).length > 0)) return [];
+  const table = quotedRows(quote, passage);
+  const hasOwn =
+    table?.isAll && table.quoted.length > 0 ? hasOwnYear(table, year) : yearsIn(quote).length > 0;
+  return hasOwn ? [] : [year];
 }
 
 /**
@@ -162,25 +233,13 @@ export function yearAbove(section: string | null, evidence: string[]): string[] 
  * below it, so that a value can't be passed off as one from another column.
  */
 export function quotedHeaders(sentence: string, quote: string, passage: string): string[] {
-  const lines = passage.split('\n');
-  const separator = lines.findIndex(isTableSeparator);
-  if (separator < 1) return [];
-  const headers = tableCells(lines[separator - 1] ?? '');
+  const table = quotedRows(quote, passage);
+  if (!table) return [];
   const claimed = new Set(numbersClaimed(sentence).flatMap(({ readings }) => readings));
-
-  const parts = quote.split(' … ');
-  const start = passage.indexOf(parts[0] ?? '');
-  const end = passage.indexOf(parts.at(-1) ?? '', start) + (parts.at(-1)?.length ?? 0);
-  const found: string[] = [];
-  let offset = 0;
-  lines.forEach((line, i) => {
-    const isQuoted = start !== -1 && offset < end && offset + line.length > start;
-    offset += line.length + 1;
-    if (i <= separator || !isQuoted || !isTableRow(line)) return;
-    tableCells(line).forEach((cell, column) => {
-      const isUsed = [...numbersIn(cell)].some((value) => claimed.has(value));
-      if (isUsed && headers[column]) found.push(headers[column]);
-    });
-  });
-  return found;
+  return table.quoted.flatMap((cells) =>
+    cells.flatMap((cell, column) => {
+      const header = table.headers[column];
+      return header && [...numbersIn(cell)].some((value) => claimed.has(value)) ? [header] : [];
+    }),
+  );
 }
