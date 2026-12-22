@@ -1,11 +1,11 @@
 import type { ChatEvent, Citation, Message } from '@doculens/shared';
 import type { Llm } from '../ai/types.js';
 import { searchQuery } from './follow-up.js';
-import { numbersAreQuoted, quotedHeaders } from './numbers.js';
+import { numbersAreQuoted, quotedHeaders, yearAbove } from './numbers.js';
 import { Answer, buildPrompt, sourceId, type AnswerSentence, type Turn } from './prompt.js';
 import { readSentences } from './read-answer.js';
 import { hasReadyDocuments, retrieve, type RetrieveDeps, type Source } from './retrieve.js';
-import { pageAt, verifyQuote } from './verify.js';
+import { pageAt, verifyQuote, widenQuote } from './verify.js';
 
 export const NOT_FOUND = 'I couldn’t find this in your documents.';
 export const NOTHING_TO_SEARCH =
@@ -17,11 +17,11 @@ const EXCERPT_LENGTH = 200;
 const MAX_GAPS = 2;
 
 /**
- * The only kind of sentence that may go without a citation. It can't hold a number or a second
- * clause, so that nothing unproven gets in with it.
+ * The only kind of sentence that may go without a citation. It can't hold a second clause, or a
+ * number that isn't in the question, so that nothing unproven gets in with it.
  */
 const GAP =
-  /^The documents don[’']t say (?!.*\b(but|however|although|though|because|so|since)\b)[^.!?,;:\d[\](){}<>*\n]{3,150}\.$/i;
+  /^The documents don[’']t say (?!.*\b(but|however|although|though|because|so|since)\b)[^.!?,;:[\](){}<>*\n]{3,150}\.$/i;
 
 export interface AnswerDeps extends RetrieveDeps {
   llm: Llm;
@@ -76,17 +76,22 @@ function excerpt(text: string): string {
   return body.slice(0, EXCERPT_LENGTH).replace(/\s+\S*$/, '');
 }
 
-/** The citations of a sentence whose quotes are really there. A repeated quote keeps its number. */
+/**
+ * The citations of a sentence whose quotes are really there. A repeated quote keeps its number.
+ * With `widen`, each quote becomes the whole sentence that it was taken from.
+ */
 function verifyCitations(
   sentence: AnswerSentence,
   sources: Source[],
   known: AnswerCitation[],
+  widen = false,
 ): AnswerCitation[] {
   const verified: AnswerCitation[] = [];
   for (const { source: id, quote } of sentence.citations) {
     const source = sources.find((_, i) => sourceId(i) === id.trim());
-    const match = source && verifyQuote(quote, source.text);
-    if (!match) continue;
+    const exact = source && verifyQuote(quote, source.text);
+    if (!exact) continue;
+    const match = widen ? widenQuote(exact, source.text) : exact;
 
     const isSame = (citation: AnswerCitation) =>
       citation.chunkId === source.chunkId && citation.quote === match.text;
@@ -103,6 +108,32 @@ function verifyCitations(
     );
   }
   return verified;
+}
+
+/**
+ * The text without references to sources, which the model sometimes adds although it is told not
+ * to. Numbers in brackets are reserved for the citations. An id such as S1 can also be a name in a
+ * document, so it only goes if the sentence cites that source and the source doesn't mention it.
+ */
+function withoutSourceIds({ text, citations }: AnswerSentence, sources: Source[]): string {
+  let result = text.replace(/\s*\[\s*S?\d+(\s*,\s*S?\d+)*\s*\]/g, '');
+  sources.forEach((source, i) => {
+    const id = sourceId(i);
+    const isCited = citations.some((citation) => citation.source.trim() === id);
+    if (!isCited || new RegExp(`\\b${id}\\b`).test(source.text)) return;
+    result = result.replace(new RegExp(`\\s*(?:\\(${id}\\)|\\b${id}\\b)`, 'g'), '');
+  });
+  return result.trim();
+}
+
+/** Whether the quotes, and what they are filed under, hold every number of a sentence. */
+function isProven(text: string, cited: AnswerCitation[]): boolean {
+  const evidence = cited.flatMap(({ quote, passage, section }) => {
+    if (quote === null) return [];
+    const quoted = [quote, ...quotedHeaders(text, quote, passage ?? '')];
+    return [...quoted, ...yearAbove(section, quoted)];
+  });
+  return cited.length > 0 && numbersAreQuoted(text, evidence);
 }
 
 const isListItem = (text: string) => text.startsWith('- ');
@@ -171,17 +202,16 @@ export async function answerQuestion(
   const gaps = new Set<string>();
   for await (const sentence of readSentences(stream)) {
     signal.throwIfAborted();
-    // Numbers in brackets are reserved for the citations added below.
-    const text = sentence.text.replace(/\s*\[\s*S?\d+(\s*,\s*S?\d+)*\s*\]/g, '').trim();
+    const text = withoutSourceIds(sentence, sources);
     if (GAP.test(text)) {
-      gaps.add(text);
+      if (numbersAreQuoted(text, [question])) gaps.add(text);
       continue;
     }
-    const cited = verifyCitations(sentence, sources, draft.citations);
-    const evidence = cited.flatMap(({ quote, passage }) =>
-      quote === null ? [] : [quote, ...quotedHeaders(text, quote, passage ?? '')],
-    );
-    if (text === '' || cited.length === 0 || !numbersAreQuoted(text, evidence)) {
+    // A number may be just outside of what the model quoted.
+    const cited = [false, true]
+      .map((widen) => verifyCitations(sentence, sources, draft.citations, widen))
+      .find((citations) => isProven(text, citations));
+    if (text === '' || !cited) {
       removed++;
       continue;
     }

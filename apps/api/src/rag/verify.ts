@@ -54,6 +54,9 @@ function findWhole(text: string, part: string, from: number): number {
   return -1;
 }
 
+/** Two cells of a table say enough, however short they are, as in "| Hall | 35 |". */
+const isTableRow = (part: string) => /\p{L}{2}/u.test(part) && /[^\s|]\s*\|\s*[^\s|]/.test(part);
+
 export interface VerifiedQuote {
   /** The words as they are in the passage, not as the model wrote them. */
   text: string;
@@ -69,16 +72,18 @@ export function verifyQuote(quote: string, passage: string): VerifiedQuote | und
   const parts = quote
     .normalize('NFC')
     .split(/\[?(?:…|\.{3,})\]?/)
-    .map((part) => normalise(part).text.replace(/^["'\s]+|["'\s]+$/g, ''))
-    .filter((part) => part !== '');
-  if (parts.length === 0) return undefined;
-  if (parts.some((part) => part.length < MIN_QUOTE_LENGTH && !NUMBER.test(part))) return undefined;
+    .flatMap((raw) => {
+      const part = normalise(raw).text.replace(/^["'\s]+|["'\s]+$/g, '');
+      const isLongEnough = part.length >= MIN_QUOTE_LENGTH || NUMBER.test(part) || isTableRow(raw);
+      return part === '' ? [] : [{ part, isLongEnough }];
+    });
+  if (parts.length === 0 || parts.some(({ isLongEnough }) => !isLongEnough)) return undefined;
 
   const { text, positions } = normalise(passage);
   const found: string[] = [];
   let first: number | undefined;
   let from = 0;
-  for (const part of parts) {
+  for (const { part } of parts) {
     const at = findWhole(text, part, from);
     if (at === -1) return undefined;
     from = at + part.length;
@@ -88,6 +93,36 @@ export function verifyQuote(quote: string, passage: string): VerifiedQuote | und
     found.push(passage.slice(start, positions[from] ?? passage.length).replace(/[\s|*`\\]+$/, ''));
   }
   return { text: found.join(' … '), start: first ?? 0 };
+}
+
+const segmenter = new Intl.Segmenter('en', { granularity: 'sentence' });
+
+/** Extends a quote to the whole sentence, or the whole row of a table, that it is a part of. */
+export function widenQuote({ text, start }: VerifiedQuote, passage: string): VerifiedQuote {
+  const end = start + text.length;
+  // Not in one piece, because parts were left out.
+  if (passage.slice(start, end) !== text) return { text, start };
+  const lineStart = passage.lastIndexOf('\n', start - 1) + 1;
+  const nextLine = passage.indexOf('\n', end);
+  const line = passage.slice(lineStart, nextLine === -1 ? passage.length : nextLine);
+
+  let from = 0;
+  let to = line.length;
+  if (!line.startsWith('|')) {
+    for (const { index, segment } of segmenter.segment(line)) {
+      if (index <= start - lineStart) from = index;
+      if (index + segment.length >= end - lineStart) {
+        to = index + segment.length;
+        break;
+      }
+    }
+  }
+  const whole = line.slice(from, to);
+  const trimmed = whole.replace(/^[\s|]+/, '');
+  return {
+    text: trimmed.replace(/[\s|]+$/, ''),
+    start: lineStart + from + whole.length - trimmed.length,
+  };
 }
 
 /** Where each page starts within a passage. Pages are in order, and the first starts at 0. */

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { numbersAreQuoted, quotedHeaders } from '../../src/rag/numbers.js';
+import { numbersAreQuoted, quotedHeaders, yearAbove } from '../../src/rag/numbers.js';
 
 describe('numbersAreQuoted', () => {
   it.each([
@@ -72,5 +72,23 @@ describe('quotedHeaders', () => {
 
   it('finds nothing in plain text', () => {
     expect(quotedHeaders('In 2023 it was 5.', 'it was 5', 'In the end it was 5')).toEqual([]);
+  });
+});
+
+describe('yearAbove', () => {
+  const caption = 'Towns > Table 3: Unemployment by town, 2024';
+
+  it('knows the year from the caption of a table', () => {
+    expect(yearAbove(caption, ['Saltmarsh | 9.7%'])).toEqual(['2024']);
+  });
+
+  it('leaves it to the quote or the column when they name a year', () => {
+    expect(yearAbove(caption, ['Saltmarsh | 9.7%', '2023 Total'])).toEqual([]);
+    expect(yearAbove(caption, ['In 2023 it was 9.7%'])).toEqual([]);
+  });
+
+  it('does not choose between several years', () => {
+    expect(yearAbove('Wages, 2023 and 2024', ['Retail | 2,210'])).toEqual([]);
+    expect(yearAbove(null, ['Retail | 2,210'])).toEqual([]);
   });
 });

@@ -143,6 +143,19 @@ export function numbersAreQuoted(sentence: string, quotes: string[]): boolean {
   );
 }
 
+const YEAR = /\b(?:19|20)\d\d\b/g;
+
+/**
+ * The year that a passage is about according to its headings or its caption, as in "Wages by
+ * sector, 2024". It only counts if there is just one, and none in the quote or the headers of its
+ * columns, which would be more exact.
+ */
+export function yearAbove(section: string | null, evidence: string[]): string[] {
+  if (evidence.some((text) => text.match(YEAR))) return [];
+  const years = [...new Set(section?.match(YEAR))];
+  return years.length === 1 ? years : [];
+}
+
 /**
  * For a quote from a table, the headers of the columns that the sentence takes its values from.
  * A row alone doesn't say that a value is from 2023. A header only counts together with a value

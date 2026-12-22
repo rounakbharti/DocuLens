@@ -252,6 +252,39 @@ describe('asking a question', () => {
     expect(second.message).toMatchObject({ status: 'abstained', content: NOT_FOUND });
   });
 
+  it('leaves out the ids of sources, but not names that look like them', async () => {
+    await addVersion(user, 'Lease', [RENT]);
+    const reply = (text: string) =>
+      answering(() => ({
+        answerable: true,
+        sentences: [cite(text, 'monthly rent is 1,250 dollars')],
+      }));
+    const plain = reply('The rent is 1,250 dollars S1.');
+    const { message } = await ask('What is the monthly rent?', { target: plain.target });
+    expect(message?.content).toBe('The rent is 1,250 dollars. [1]');
+
+    const other = reply('The rent of room S2 is 1,250 dollars (S1).');
+    const second = await ask('What is the monthly rent?', { target: other.target });
+    expect(second.message?.status).toBe('abstained');
+  });
+
+  it('extends a quote to its sentence if a number is missing from it', async () => {
+    await addVersion(user, 'Fees', [
+      'A hall costs 75 dollars, and a party 200 dollars. Water is 9.',
+    ]);
+    const reply = (text: string) =>
+      answering(() => ({ answerable: true, sentences: [cite(text, 'and a party 200 dollars')] }));
+    const right = reply('A hall costs $75 and a party $200.');
+    const { message } = await ask('What does a party cost, in dollars?', { target: right.target });
+    expect(message?.citations.map(({ quote }) => quote)).toEqual([
+      'A hall costs 75 dollars, and a party 200 dollars.',
+    ]);
+
+    const wrong = reply('A party costs $200 and water $9.');
+    const second = await ask('What does a party cost, in dollars?', { target: wrong.target });
+    expect(second.message?.status).toBe('abstained');
+  });
+
   it('does not ask the model when no passage is relevant enough', async () => {
     await addVersion(user, 'Lease', [RENT, DEPOSIT, 'Pets.', 'Keys.']);
     const { target, prompts } = answering(() => null);
@@ -278,6 +311,17 @@ describe('asking a question', () => {
       target: partial.target,
     });
     expect(message?.content).toBe(`The rent is 1,250 dollars. [1] ${gap}`);
+
+    const older = 'The documents don’t say what the rent was in 2019.';
+    const other = 'The documents don’t say what the rent was in 2018.';
+    const years = answering(() => ({
+      answerable: true,
+      sentences: [sentences[1], uncited(older), uncited(other)],
+    }));
+    const third = await ask('What is the monthly rent, and what was it in 2019?', {
+      target: years.target,
+    });
+    expect(third.message?.content).toBe(`The rent is 1,250 dollars. [1] ${older}`);
 
     const alone = answering(() => ({ answerable: true, sentences: [uncited(gap)] }));
     const second = await ask('Who pays the monthly parking?', { target: alone.target });

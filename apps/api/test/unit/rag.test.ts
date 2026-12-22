@@ -3,7 +3,7 @@ import { fuseRankings, pickSources } from '../../src/rag/fusion.js';
 import { buildPrompt } from '../../src/rag/prompt.js';
 import { readSentences } from '../../src/rag/read-answer.js';
 import type { Source } from '../../src/rag/retrieve.js';
-import { pageAt, verifyQuote } from '../../src/rag/verify.js';
+import { pageAt, verifyQuote, widenQuote } from '../../src/rag/verify.js';
 import { sourcesIn } from '../fixtures/ai.js';
 
 describe('fuseRankings', () => {
@@ -91,8 +91,46 @@ describe('verifyQuote', () => {
     expect(find('$35', 'The fee is $35.')).toBe('$35');
   });
 
+  it('accepts a short row of a table, because it says what the value belongs to', () => {
+    const table = '| Room | Seats |\n| --- | --- |\n| Hall | 35 |\n| Loft | 350 |';
+    expect(find('| Hall | 35 |', table)).toBe('Hall | 35');
+    expect(find('| Loft | 35 |', table)).toBeUndefined();
+    expect(find('Hall 35', table)).toBeUndefined();
+    expect(find('30 days', 'Within 30 days.')).toBeUndefined();
+  });
+
   it('does not confuse 10² with 102', () => {
     expect(find('an area of 102 metres', 'an area of 10² metres')).toBeUndefined();
+  });
+});
+
+describe('widenQuote', () => {
+  const passage =
+    'Bookings are open. A hall costs $75, and a party costs $200. Pay early.\n\n| Hall | 35 | $95 |';
+  const widen = (text: string) => {
+    const quote = verifyQuote(text, passage);
+    return quote && widenQuote(quote, passage);
+  };
+
+  it('extends a quote to its sentence and no further', () => {
+    const sentence = 'A hall costs $75, and a party costs $200.';
+    expect(widen('a party costs $200')).toEqual({
+      text: sentence,
+      start: passage.indexOf(sentence),
+    });
+    expect(widen('Bookings are open.')?.text).toBe('Bookings are open.');
+  });
+
+  it('extends a quote to its row of a table', () => {
+    expect(widen('| Hall | 35 |')).toEqual({
+      text: 'Hall | 35 | $95',
+      start: passage.indexOf('Hall | 35'),
+    });
+  });
+
+  it('leaves a quote with parts left out as it is', () => {
+    const quote = verifyQuote('Bookings are open … a party costs $200', passage);
+    expect(quote && widenQuote(quote, passage)).toEqual(quote);
   });
 });
 
