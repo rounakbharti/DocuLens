@@ -1,14 +1,16 @@
 'use client';
 
 import { MAX_TITLE_LENGTH, type Conversation } from '@doculens/shared';
-import Link from 'next/link';
+import Link, { useLinkStatus } from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useState, type FormEvent } from 'react';
 import { dangerButton, primaryButton, secondaryButton } from '@/components/button';
 import { Dialog } from '@/components/dialog';
 import { Menu } from '@/components/menu';
 import { TextField } from '@/components/text-field';
+import { useToast } from '@/components/toasts';
 import { apiRequest, errorMessage } from '@/lib/api';
+import { useHydrated } from '@/lib/use-hydrated';
 
 interface EditDialogProps {
   conversation: Conversation;
@@ -102,87 +104,149 @@ function DeleteDialog({ conversation, onDone, onCancel }: EditDialogProps) {
   );
 }
 
+/** Shows that the conversation of the link around it is being loaded. */
+function Pending() {
+  const { pending } = useLinkStatus();
+  return (
+    <span
+      aria-hidden="true"
+      className={`size-2 shrink-0 rounded-full bg-stone-400 ${pending ? 'animate-pulse' : 'invisible'}`}
+    />
+  );
+}
+
+interface Editing {
+  action: 'rename' | 'delete';
+  target: Conversation;
+}
+
+interface ListProps {
+  conversations: Conversation[];
+  onNavigate?: () => void;
+  onEdit: (editing: Editing) => void;
+}
+
+function List({ conversations, onNavigate, onEdit }: ListProps) {
+  const pathname = usePathname();
+  if (conversations.length === 0) {
+    return <p className="px-3 py-2 text-sm text-stone-600">Your conversations will be here.</p>;
+  }
+  return (
+    <ul className="space-y-0.5">
+      {conversations.map((conversation) => {
+        const href = `/app/chat/${conversation.id}`;
+        const current = pathname === href;
+        return (
+          <li
+            key={conversation.id}
+            className={`flex items-center rounded-lg text-stone-900 ${current ? 'bg-stone-100' : 'hover:bg-stone-50'}`}
+          >
+            <Link
+              href={href}
+              aria-current={current ? 'page' : undefined}
+              onClick={onNavigate}
+              className="flex min-w-0 flex-1 items-center gap-2 rounded-lg px-3 py-2 text-sm focus-visible:-outline-offset-2"
+            >
+              <span className="min-w-0 flex-1 truncate">{conversation.title}</span>
+              <Pending />
+            </Link>
+            <Menu
+              label={`Actions for ${conversation.title}`}
+              items={[
+                {
+                  label: 'Rename',
+                  onSelect: () => onEdit({ action: 'rename', target: conversation }),
+                },
+                {
+                  label: 'Delete',
+                  danger: true,
+                  onSelect: () => onEdit({ action: 'delete', target: conversation }),
+                },
+              ]}
+            />
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+/** A column next to the conversation. On small screens, a drawer that a button opens. */
 export function ConversationList({ conversations }: { conversations: Conversation[] }) {
   const router = useRouter();
   const pathname = usePathname();
-  const [editing, setEditing] = useState<{ action: 'rename' | 'delete'; target: Conversation }>();
-  /** Only matters on small screens, where the list is folded away. */
-  const [open, setOpen] = useState(false);
+  const toast = useToast();
+  const ready = useHydrated();
+  const [editing, setEditing] = useState<Editing>();
+  const [drawerOpen, setDrawerOpen] = useState(false);
 
   const close = () => setEditing(undefined);
   function finish() {
-    if (editing?.action === 'delete' && pathname === `/app/chat/${editing.target.id}`) {
-      router.replace('/app/chat');
+    if (editing?.action === 'delete') {
+      toast('The conversation was deleted.');
+      if (pathname === `/app/chat/${editing.target.id}`) router.replace('/app/chat');
     }
     router.refresh();
     close();
   }
 
+  const newConversation = (className: string) => (
+    <Link href="/app/chat" className={`${secondaryButton} py-2 ${className}`}>
+      New conversation
+    </Link>
+  );
+
   return (
-    <nav
-      aria-label="Conversations"
-      className="flex max-h-[60dvh] shrink-0 flex-col border-b border-stone-200 bg-white md:max-h-none md:w-64 md:border-r md:border-b-0"
-    >
-      <div className="flex gap-2 p-3">
-        <Link
-          href="/app/chat"
-          onClick={() => setOpen(false)}
-          className={`${secondaryButton} flex-1 py-2`}
-        >
-          New conversation
-        </Link>
+    <>
+      <nav
+        aria-label="Conversations"
+        className="hidden w-64 shrink-0 flex-col border-r border-stone-200 bg-white md:flex"
+      >
+        <div className="flex p-3">{newConversation('flex-1')}</div>
+        <div className="min-h-0 flex-1 overflow-y-auto px-3 pb-3">
+          <List conversations={conversations} onEdit={setEditing} />
+        </div>
+      </nav>
+
+      <div className="flex gap-2 border-b border-stone-200 bg-white px-4 py-2 md:hidden">
         <button
           type="button"
-          aria-expanded={open}
-          onClick={() => setOpen(!open)}
-          className={`${secondaryButton} py-2 md:hidden`}
+          disabled={!ready}
+          aria-haspopup="dialog"
+          onClick={() => setDrawerOpen(true)}
+          className={`${secondaryButton} flex-1 py-2`}
         >
-          {open ? 'Hide' : 'Earlier'}
+          Conversations
         </button>
+        {newConversation('flex-1')}
       </div>
-      <ul
-        className={`min-h-0 flex-1 space-y-0.5 overflow-y-auto px-3 pb-3 md:block ${open ? '' : 'hidden'}`}
-      >
-        {conversations.map((conversation) => {
-          const href = `/app/chat/${conversation.id}`;
-          const current = pathname === href;
-          return (
-            <li
-              key={conversation.id}
-              className={`flex items-center rounded-lg ${current ? 'bg-stone-100' : 'hover:bg-stone-50'}`}
-            >
-              <Link
-                href={href}
-                aria-current={current ? 'page' : undefined}
-                onClick={() => setOpen(false)}
-                className="min-w-0 flex-1 truncate rounded-lg px-3 py-2 text-sm focus-visible:outline-2 focus-visible:outline-stone-900"
-              >
-                {conversation.title}
-              </Link>
-              <Menu
-                label={`Actions for ${conversation.title}`}
-                items={[
-                  {
-                    label: 'Rename',
-                    onSelect: () => setEditing({ action: 'rename', target: conversation }),
-                  },
-                  {
-                    label: 'Delete',
-                    danger: true,
-                    onSelect: () => setEditing({ action: 'delete', target: conversation }),
-                  },
-                ]}
-              />
-            </li>
-          );
-        })}
-      </ul>
+      {drawerOpen && (
+        <Dialog
+          title="Conversations"
+          side="left"
+          onClose={() => setDrawerOpen(false)}
+          actions={
+            <button type="button" onClick={() => setDrawerOpen(false)} className={secondaryButton}>
+              Close
+            </button>
+          }
+        >
+          <nav aria-label="Conversations" className="-mx-3">
+            <List
+              conversations={conversations}
+              onNavigate={() => setDrawerOpen(false)}
+              onEdit={setEditing}
+            />
+          </nav>
+        </Dialog>
+      )}
+
       {editing?.action === 'rename' && (
         <RenameDialog conversation={editing.target} onDone={finish} onCancel={close} />
       )}
       {editing?.action === 'delete' && (
         <DeleteDialog conversation={editing.target} onDone={finish} onCancel={close} />
       )}
-    </nav>
+    </>
   );
 }

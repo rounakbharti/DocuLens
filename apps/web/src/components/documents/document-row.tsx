@@ -1,4 +1,5 @@
 import { fileExtension, type DocumentSummary, type DocumentVersion } from '@doculens/shared';
+import { LocalTime } from '@/components/local-time';
 import { Menu } from '@/components/menu';
 import { formatBytes, formatDate } from '@/lib/format';
 import { useHydrated } from '@/lib/use-hydrated';
@@ -10,9 +11,9 @@ const statusStyles = {
   failed: 'bg-red-100 text-red-900',
 };
 
-function StatusBadge({ status, progress }: Pick<DocumentVersion, 'status' | 'progress'>) {
+function StatusBadge({ status, progress, waitingUntil }: DocumentVersion) {
   const text = {
-    queued: 'Queued',
+    queued: waitingUntil ? 'Waiting for AI quota' : 'Queued',
     processing: `Processing ${progress}%`,
     ready: 'Ready',
     failed: 'Failed',
@@ -77,13 +78,19 @@ export function DocumentRow({
           {version.status === 'failed' && version.error && (
             <p className="mt-1 text-sm text-red-700">{version.error}</p>
           )}
+          {version.waitingUntil && (
+            <p className="mt-1 text-sm text-stone-600">
+              The free AI quota ran out. Goes on by itself on{' '}
+              <LocalTime iso={version.waitingUntil} />.
+            </p>
+          )}
           {activeVersion && activeVersion.id !== version.id && (
             <p className="mt-1 text-sm text-stone-600">
               Answers still use version {activeVersion.versionNo}.
             </p>
           )}
         </div>
-        <StatusBadge status={version.status} progress={version.progress} />
+        <StatusBadge {...version} />
       </div>
       <Menu
         label={`Actions for ${document.title}`}

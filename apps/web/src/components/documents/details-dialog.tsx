@@ -164,7 +164,7 @@ export function DetailsDialog({ document, onRetry, onClose }: DetailsDialogProps
   return (
     <Dialog
       title={document.title}
-      side
+      side="right"
       onClose={onClose}
       actions={
         <>
@@ -190,13 +190,22 @@ export function DetailsDialog({ document, onRetry, onClose }: DetailsDialogProps
 
       <dl className="grid grid-cols-2 gap-4">
         <Fact label="Status">
-          {statusText[latest.status]}
+          {latest.waitingUntil ? 'Waiting for AI quota' : statusText[latest.status]}
           {latest.status === 'processing' && ` (${latest.progress}%)`}
         </Fact>
         <Fact label="Used for answers">{active ? `Version ${active.versionNo}` : 'Not yet'}</Fact>
         {active && active.pageCount !== null && <Fact label="Pages">{active.pageCount}</Fact>}
         {active && detail && <Fact label="Passages">{detail.chunkCount}</Fact>}
       </dl>
+
+      {!detail && !failure && (
+        <div role="status" className="mt-6 animate-pulse space-y-2">
+          <span className="sr-only">Loading details…</span>
+          <div className="h-4 w-24 rounded bg-stone-200" />
+          <div className="h-4 rounded bg-stone-200" />
+          <div className="h-4 w-3/4 rounded bg-stone-200" />
+        </div>
+      )}
 
       {detail?.summary && (
         <section className="mt-6">

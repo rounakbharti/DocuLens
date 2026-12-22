@@ -3,3 +3,60 @@
 @theme {
   --font-sans: ui-sans-serif, system-ui, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
 }
+
+@layer base {
+  :focus-visible {
+    outline: 2px solid var(--color-stone-900);
+    outline-offset: 2px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    * {
+      animation: none !important;
+      transition: none !important;
+    }
+  }
+}
+
+/*
+ * Dark mode turns the shades around instead of having a second class on every element: what is
+ * "stone-900" is always the strongest text, and "white" always the surface it is on.
+ */
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+
+    --color-white: #1c1917;
+    --color-stone-50: #131110;
+    --color-stone-100: #292524;
+    --color-stone-200: #3a3532;
+    --color-stone-300: #57534e;
+    --color-stone-400: #8a837e;
+    --color-stone-500: #a8a29e;
+    --color-stone-600: #bdb8b4;
+    --color-stone-700: #d6d3d1;
+    --color-stone-800: #e7e5e4;
+    --color-stone-900: #fafaf9;
+
+    --color-red-50: #2c1414;
+    --color-red-100: #451a1a;
+    --color-red-200: #7f1d1d;
+    --color-red-600: #ef4444;
+    --color-red-700: #f87171;
+    --color-red-800: #fca5a5;
+    --color-red-900: #fecaca;
+    --color-red-950: #fee2e2;
+
+    --color-amber-50: #2a1f0a;
+    --color-amber-100: #3d2c0c;
+    --color-amber-200: #78500c;
+    --color-amber-300: #92600e;
+    --color-amber-400: #b4791a;
+    --color-amber-900: #fde68a;
+    --color-amber-950: #fef3c7;
+
+    --color-green-100: #12351f;
+    --color-green-800: #86efac;
+    --color-green-900: #bbf7d0;
+  }
+}
