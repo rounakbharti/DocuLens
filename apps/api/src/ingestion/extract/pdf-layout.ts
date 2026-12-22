@@ -259,6 +259,9 @@ function endsEarly(line: Line, lines: Line[]): boolean {
   return /[.:;!?]$/.test(lineText(line)) && line.right < line.x + (edge - line.x) * 0.8;
 }
 
+/** Such as "Table 4. Pumping stations". Without a number, it could be any sentence. */
+const CAPTION = /^(?:table|tab\.|schedule|exhibit|appendix|figure)\s+[\w.-]*\d/i;
+
 export function toMarkdown({ lines }: PageLayout, body: number): string {
   const steps = lines.slice(1).map((line, i) => line.y - (lines[i]?.y ?? 0));
   const spacing = median(steps.filter((step) => step > 0 && step < body * 3)) || body * 1.2;
@@ -283,6 +286,12 @@ export function toMarkdown({ lines }: PageLayout, body: number): string {
     const level = headingLevel(line, body);
     const last = blocks.at(-1);
     const startsItem = LIST_ITEM.test(text);
+    // Often as close to the paragraph above as the lines of that paragraph are to each other.
+    const isCaption =
+      CAPTION.test(text) &&
+      tableAt(lines, i + 1) !== undefined &&
+      previous !== undefined &&
+      /[.:;!?]$/.test(lineText(previous));
     // A step back up the page is the top of the next column, where a paragraph may continue.
     const continues = last !== undefined && step < Math.max(spacing * 1.4, line.size * 1.3);
 
@@ -291,7 +300,12 @@ export function toMarkdown({ lines }: PageLayout, body: number): string {
       else blocks.push({ kind: level, text });
     } else if (continues && startsItem && last.kind === 'list') {
       last.text += `\n${text}`;
-    } else if (continues && !startsItem && (last.kind === 'text' || last.kind === 'list')) {
+    } else if (
+      continues &&
+      !startsItem &&
+      !isCaption &&
+      (last.kind === 'text' || last.kind === 'list')
+    ) {
       // A hyphen before a lowercase letter almost always comes from breaking a word.
       if (/\p{Ll}-$/u.test(last.text) && /^\p{Ll}/u.test(text)) {
         last.text = last.text.slice(0, -1) + text;

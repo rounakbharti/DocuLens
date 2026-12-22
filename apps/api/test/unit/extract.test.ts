@@ -141,6 +141,28 @@ describe('PDF extraction', () => {
     );
   });
 
+  it('keeps the caption of a table apart from the paragraph above it', async () => {
+    const rows = [
+      ['Station', 'District', 'Downtime'],
+      ['Mallow Bridge', 'North', '24'],
+      ['Marten Beck', 'West', '61'],
+    ];
+    const table = rows.flatMap((row, i) =>
+      row.map((text, column) => ({ text, x: LEFT + column * 150, y: 128 + i * 14 })),
+    );
+    const above = (...texts: string[]) => [...lines(texts), ...table];
+    const [captioned] = await readPdf(
+      above('The table lists every station.', 'Table 4. Pumping stations in 2025'),
+    );
+    expect(captioned?.text).toMatch(
+      /^The table lists every station\.\n\nTable 4\. Pumping stations in 2025\n\n\| Station/,
+    );
+    const [mentioned] = await readPdf(
+      above('Every station we have is listed in', 'Table 4 below.'),
+    );
+    expect(mentioned?.text).toMatch(/^Every station we have is listed in Table 4 below\.\n\n\|/);
+  });
+
   it.each([
     [
       'cells are missing',
