@@ -77,3 +77,6 @@
 {"id":"hard-other-document","category":"follow-up","before":["How high is the security deposit for apartment 4B?"],"question":"And for a party at the community centre?","facts":["200"],"sources":[{"document":"Operations Handbook","page":3}]}
 {"id":"hard-third-turn","category":"follow-up","before":["What does a Single membership cost?","And the Family one?"],"question":"And with the concession?","facts":["98"],"sources":[{"document":"Operations Handbook","page":4}]}
 {"id":"hard-definition","category":"fact","question":"Are the median wages in the labour report before or after tax?","facts":["before tax"],"sources":[{"document":"Regional Labour Report 2024","page":4}]}
+{"id":"table-year-in-caption","category":"table","question":"How many hours of downtime did the Mallow Bridge pumping station have in 2025?","facts":["24"],"sources":[{"document":"Harrow Vale Water Report","page":3}]}
+{"id":"table-unit-in-header","category":"table","question":"How many cubic metres a day could the Juniper Rise pumping station handle in 2025?","facts":["3,877"],"sources":[{"document":"Harrow Vale Water Report","page":2}]}
+{"id":"none-other-year","category":"unanswerable","question":"How many hours of downtime did the Mallow Bridge pumping station have in 2023?","expect":"abstain"}

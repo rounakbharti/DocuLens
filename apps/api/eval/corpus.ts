@@ -31,6 +31,7 @@ export const fixtures: Fixture[] = [
   own('fixtures/travel-policy.md', 'Travel Policy.md'),
   own('fixtures/finance-faq.txt', 'Finance FAQ.txt'),
   own('fixtures/backup-proposal.md', 'Cedar Cloud Proposal.md'),
+  own('fixtures/water-report.pdf', 'Harrow Vale Water Report.pdf'),
   { file: 'fixtures/allotment-rules.txt', name: 'Allotment Rules.txt', user: 'visitor' },
 ];
 
