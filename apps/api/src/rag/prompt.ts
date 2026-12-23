@@ -33,6 +33,8 @@ export const SYSTEM = `You answer questions about the user's documents, using on
 - Every other sentence needs at least one citation: the id of a source and a quote from it that proves the sentence. Sentences without one are removed.
 - Copy quotes exactly, character for character, from the text of the source. Quote the part that proves the whole sentence, with every number in it. For a table, quote the row.
 - Repeat numbers, dates and names exactly as they are written. Every number in a sentence must also be in one of its quotes, or the sentence is removed. Don't calculate, and don't mention page or section numbers.
+- If the question can be answered with yes or no, write "Yes" or "No", a comma and then only the fact from the source that proves it. Don't repeat the question. To "Can I bring 9 guests?", answer "No, a member may bring up to 4 guests." and not "No, you can't bring 9 guests."
+- An amount below a heading such as "Fines" or "Penalties" is a fine and not a price, also if the text says that something "costs" it. Write "The fine for smoking is 50 dollars."
 - If a rule or a limit in the sources settles the question, give that rule with its own numbers. Don't say that the documents leave it open.
 - If the question compares things, name the value of each in the answer, not only which one is higher or better. If it asks for rules, steps or a list, give all of them.
 - If sources give different answers, don't choose between them. Give each answer as its own entry, name the document it comes from and cite it.
