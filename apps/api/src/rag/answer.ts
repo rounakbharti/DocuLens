@@ -3,6 +3,7 @@ import type { Llm } from '../ai/types.js';
 import { searchQuery } from './follow-up.js';
 import { numbersAreQuoted, quotedHeaders, yearAbove } from './numbers.js';
 import { Answer, buildPrompt, sourceId, type AnswerSentence, type Turn } from './prompt.js';
+import { withoutNumbersInRange } from './ranges.js';
 import { readSentences } from './read-answer.js';
 import { hasReadyDocuments, retrieve, type RetrieveDeps, type Source } from './retrieve.js';
 import { pageAt, verifyQuote, widenQuote } from './verify.js';
@@ -131,14 +132,16 @@ function withoutSourceIds({ text, citations }: AnswerSentence, sources: Source[]
 }
 
 /** Whether the quotes, and what they are filed under, hold every number of a sentence. */
-function isProven(text: string, cited: AnswerCitation[]): boolean {
+function isProven(text: string, question: string, cited: AnswerCitation[]): boolean {
   const evidence = cited.flatMap(({ quote, passage, section }) => {
     if (quote === null) return [];
     const context = passage ?? '';
     const quoted = [quote, ...quotedHeaders(text, quote, context)];
     return [...quoted, ...yearAbove(section, quoted, context)];
   });
-  return cited.length > 0 && numbersAreQuoted(text, evidence);
+  return (
+    cited.length > 0 && numbersAreQuoted(withoutNumbersInRange(text, question, cited), evidence)
+  );
 }
 
 const isListItem = (text: string) => text.startsWith('- ');
@@ -215,7 +218,7 @@ export async function answerQuestion(
     // A number may be just outside of what the model quoted.
     const cited = [false, true]
       .map((widen) => verifyCitations(sentence, sources, draft.citations, widen))
-      .find((citations) => isProven(text, citations));
+      .find((citations) => isProven(text, question, citations));
     if (text === '' || !cited) {
       removed++;
       continue;

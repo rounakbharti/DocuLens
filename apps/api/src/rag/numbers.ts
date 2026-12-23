@@ -38,7 +38,7 @@ function valueOf(words: string): number {
   return total + current;
 }
 
-const tidy = (text: string) =>
+export const tidy = (text: string) =>
   text
     .normalize('NFC')
     .toLowerCase()
@@ -57,6 +57,19 @@ function readings(digits: string): string[] {
   }
   if (/^\d+(?:[.,]\d+)?$/.test(digits)) values.push(Number(digits.replace(',', '.')));
   return values.map(String);
+}
+
+/** A number in digits or in words, as part of a pattern for text that has been tidied. */
+export const NUMBER = `(?:\\d+(?:[.,]\\d+)*|${NUMBER_WORDS}(?!\\p{L}))`;
+
+/** The value of a number, unless it could be read in two ways, as "1.250" can. */
+export function valueOfNumber(number: string | undefined): number | undefined {
+  if (number === undefined) return undefined;
+  if (!/^\d/.test(number)) return valueOf(number);
+  const [value, other] = readings(number);
+  // In English, which the words around it are in, a comma groups the digits.
+  if (value === undefined || (other !== undefined && !number.includes(','))) return undefined;
+  return Number(value);
 }
 
 interface NumberFound {
@@ -143,7 +156,7 @@ export function numbersAreQuoted(sentence: string, quotes: string[]): boolean {
   );
 }
 
-interface QuotedRows {
+export interface QuotedRows {
   headers: string[];
   /** Every row that the passage shows below them. */
   rows: string[][];
@@ -153,7 +166,7 @@ interface QuotedRows {
   isAll: boolean;
 }
 
-function quotedRows(quote: string, passage: string): QuotedRows | undefined {
+export function quotedRows(quote: string, passage: string): QuotedRows | undefined {
   const lines = passage.split('\n');
   const separator = lines.findIndex(isTableSeparator);
   const parts = quote.split(' … ');
