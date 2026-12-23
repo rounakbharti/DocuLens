@@ -3,7 +3,14 @@ import type { Llm } from '../ai/types.js';
 import { searchQuery } from './follow-up.js';
 import { numbersAreQuoted, quotedHeaders, yearAbove } from './numbers.js';
 import { withoutNumbersInRange } from './ranges.js';
-import { Answer, buildPrompt, sourceId, type AnswerSentence, type Turn } from './prompt.js';
+import {
+  Answer,
+  buildPrompt,
+  isYesOrNo,
+  sourceId,
+  type AnswerSentence,
+  type Turn,
+} from './prompt.js';
 import { readSentences } from './read-answer.js';
 import { hasReadyDocuments, retrieve, type RetrieveDeps, type Source } from './retrieve.js';
 import { pageAt, verifyQuote, widenQuote } from './verify.js';
@@ -15,7 +22,7 @@ export const NOTHING_TO_SEARCH =
 const FIRST_WORDS_TIMEOUT_MS = 12_000;
 /** How long to go on trying when the AI service is overloaded, before giving up. */
 const BUSY_PATIENCE_MS = 30_000;
-/** From this relevance on, it is worth asking again when the model finds no answer. */
+/** From this relevance on, a yes or no question is asked again when the model finds no answer. */
 const SECOND_LOOK_RELEVANCE = 0.6;
 const RELATED_PASSAGES = 3;
 const EXCERPT_LENGTH = 200;
@@ -187,7 +194,7 @@ export async function answerQuestion(
   }
 
   emit({ type: 'status', step: 'searching' });
-  const query = await searchQuery(deps, question, history, signal);
+  const { query, isWrittenOut } = await searchQuery(deps, question, history, signal);
   const { sources, relevance } = await retrieve(deps, { userId, query, documentIds }, signal);
   if (sources.length === 0 || (relevance !== undefined && relevance < deps.gateThreshold)) {
     deps.logger.info({ relevance }, 'nothing relevant enough to answer from');
@@ -197,9 +204,10 @@ export async function answerQuestion(
 
   emit({ type: 'status', step: 'answering' });
   let isBusy = false;
+  const writtenOut = isWrittenOut ? query : undefined;
   const askModel = (secondLook: boolean) =>
     readSentences(
-      deps.llm.streamText(buildPrompt(question, sources, history, { secondLook }), {
+      deps.llm.streamText(buildPrompt(question, sources, history, { secondLook, writtenOut }), {
         signal,
         schema: Answer,
         timeoutMs: FIRST_WORDS_TIMEOUT_MS,
@@ -210,14 +218,18 @@ export async function answerQuestion(
         },
       }),
     );
-  /** Asks again if there is no answer although the passages fit the question well. */
+  /**
+   * Asks again if a yes or no question gets no answer although the passages fit it well. Not for
+   * other questions, where a model that is asked twice may settle for something similar.
+   */
   async function* sentencesOfAnswer() {
     let isEmpty = true;
     for await (const sentence of askModel(false)) {
       isEmpty = false;
       yield sentence;
     }
-    if (!isEmpty || relevance === undefined || relevance < SECOND_LOOK_RELEVANCE) return;
+    const isWorthIt = isYesOrNo(question) && (relevance ?? 0) >= SECOND_LOOK_RELEVANCE;
+    if (!isEmpty || !isWorthIt) return;
     deps.logger.info({ relevance }, 'no answer at first, looking again');
     yield* askModel(true);
   }

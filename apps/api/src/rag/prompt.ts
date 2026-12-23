@@ -57,7 +57,11 @@ export const YES_OR_NO =
 export const SECOND_LOOK =
   'A first look at the sources found no answer. Go through them once more, one by one, because an answer can be in a table or in other words than the question. If there really is none, set "answerable" to false.';
 
-const isYesOrNo = (question: string) =>
+/** Otherwise the model has to work out itself what a short follow-up is about, and may pick wrong. */
+export const WRITTEN_OUT =
+  'The question refers to the conversation. <full_question> is what it means. Answer exactly that, and only about what it names. Something else of the same kind is not an answer, such as another row of a table.';
+
+export const isYesOrNo = (question: string) =>
   /^\W*(?:(?:and|but|so) )?(?:is|are|was|were|do|does|did|can|could|may|must|should|has|have|had|will|would|am)\b/i.test(
     question,
   );
@@ -68,7 +72,7 @@ const isAboutPenalties = ({ section, text }: Source) =>
 
 /** Keeps text from closing the tag it is in and posing as another part of the prompt. */
 export const neutralise = (text: string) =>
-  text.replace(/<(?=\s*\/?\s*(sources?|question|conversation)\b)/gi, '< \u200b');
+  text.replace(/<(?=\s*\/?\s*(sources?|question|full_question|conversation)\b)/gi, '< \u200b');
 
 function pages({ pageStart, pageEnd }: Source): string {
   if (pageStart === null) return '';
@@ -85,7 +89,10 @@ export function buildPrompt(
   question: string,
   sources: Source[],
   history: Turn[],
-  { secondLook = false } = {},
+  {
+    secondLook = false,
+    writtenOut,
+  }: { secondLook?: boolean; writtenOut?: string | undefined } = {},
 ): Prompt {
   const excerpts = sources.map((source, i) => {
     const section = source.section ? ` section="${attribute(source.section)}"` : '';
@@ -106,6 +113,9 @@ export function buildPrompt(
       ...(isYesOrNo(question) ? [YES_OR_NO] : []),
       ...withPenalties.map((id) => `Source ${id} ${PENALTIES}`),
       ...(secondLook ? [SECOND_LOOK] : []),
+      ...(writtenOut === undefined
+        ? []
+        : [`${WRITTEN_OUT}\n<full_question>\n${neutralise(writtenOut)}\n</full_question>`]),
       `<question>\n${neutralise(question)}\n</question>`,
     ].join('\n\n'),
   };

@@ -108,7 +108,7 @@ The deposit equals two months of rent.`;
   });
 
   it('Gemini writes a follow-up question out', async () => {
-    const query = await searchQuery(
+    const { query } = await searchQuery(
       { llm: gemini, logger: createLogger('silent') },
       'And when is it due?',
       [{ question: 'How much is the monthly rent?', answer: 'It is 1,250 dollars.' }],

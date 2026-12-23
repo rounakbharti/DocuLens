@@ -90,7 +90,7 @@ export async function evaluate(options: EvaluationOptions): Promise<Evaluation> 
         saveTurn(tx, { conversationId: conversation.id, userId, question, askedAt, answer }),
       );
       // The same search once more, to see what the model was given.
-      const query = await searchQuery(deps, question, history, signal);
+      const { query } = await searchQuery(deps, question, history, signal);
       const { sources, relevance } = await retrieve(deps, { userId, query }, signal);
       return {
         status: answer.status,

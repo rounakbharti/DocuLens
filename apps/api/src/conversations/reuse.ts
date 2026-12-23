@@ -4,7 +4,7 @@ import type { Tx } from '../db/client.js';
 import { chunks, citations, documents, documentVersions, messages } from '../db/schema.js';
 import type { AnswerDraft, Question } from '../rag/answer.js';
 import { isFollowUp } from '../rag/follow-up.js';
-import { PENALTIES, SYSTEM, YES_OR_NO } from '../rag/prompt.js';
+import { PENALTIES, SYSTEM, WRITTEN_OUT, YES_OR_NO } from '../rag/prompt.js';
 
 // Like the stores, these run inside withUser, so an answer is only ever reused for its own user.
 
@@ -30,7 +30,7 @@ export async function answerKeyFor(
     YES_OR_NO,
     text.replace(/\s+/g, ' ').trim().toLowerCase(),
     versions.map(({ id }) => id),
-    isFollowUp(text, history) ? history : [],
+    isFollowUp(text, history) ? [WRITTEN_OUT, history] : [],
   ];
   return createHash('sha256').update(JSON.stringify(parts)).digest('hex');
 }

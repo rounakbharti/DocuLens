@@ -353,7 +353,7 @@ describe('asking a question', () => {
     ]);
   });
 
-  it('searches for a follow-up in full, but asks the model the original question', async () => {
+  it('searches for a follow-up in full, and tells the model what it means', async () => {
     await addVersion(user, 'Lease', [RENT, DEPOSIT]);
     const prompts: Prompt[] = [];
     const llm = fakeLlm({
@@ -368,6 +368,9 @@ describe('asking a question', () => {
     const { id: conversation } = await ask('What is the monthly rent?', { target });
     const { message } = await ask('And that other one?', { target, conversation });
     expect(message?.content).toBe(`${DEPOSIT} [1]`);
+    expect(prompts.at(-1)?.user).toContain(
+      '<full_question>\nHow large is the security deposit?\n</full_question>',
+    );
     expect(prompts.at(-1)?.user).toContain('<question>\nAnd that other one?\n</question>');
   });
 
@@ -386,8 +389,7 @@ describe('asking a question', () => {
     const { target, prompts } = answering(() => ({ answerable: false, sentences: [] }));
 
     await ask('What is the monthly rent of the palace?', { target });
-    // It is asked twice, because it finds no answer the first time.
-    expect(prompts).toHaveLength(2);
+    expect(prompts).toHaveLength(1);
     for (const prompt of prompts) {
       expect(sourcesIn(prompt).map(({ text }) => text)).toEqual([RENT]);
       expect(prompt.user).not.toContain('is zero');
@@ -395,7 +397,7 @@ describe('asking a question', () => {
 
     const { message } = await ask('The palace?', { target, documentIds: [secret.id] });
     expect(message?.content).toBe(NOTHING_TO_SEARCH);
-    expect(prompts).toHaveLength(2);
+    expect(prompts).toHaveLength(1);
   });
 
   it('searches only active versions and the chosen documents', async () => {
@@ -467,12 +469,12 @@ describe('asking a question', () => {
   describe('when the model finds no answer', () => {
     const notFound = { answerable: false, sentences: [] };
 
-    it('asks once more if the passages fit the question well', async () => {
+    it('asks a yes or no question once more if the passages fit the question well', async () => {
       await addVersion(user, 'Lease', [RENT]);
       const llm = answering((prompt) =>
         prompt.user.includes('A first look') ? quoteBestSentence(prompt) : notFound,
       );
-      const { events } = await ask('What is the monthly rent?', { target: llm.target });
+      const { events } = await ask('Is the monthly rent 1,250 dollars?', { target: llm.target });
       expect(events.at(-1)).toMatchObject({ type: 'done', message: { status: 'answered' } });
       expect(llm.prompts).toHaveLength(2);
     });
@@ -480,9 +482,17 @@ describe('asking a question', () => {
     it('believes it the second time', async () => {
       await addVersion(user, 'Lease', [RENT]);
       const llm = answering(() => notFound);
-      const { events } = await ask('What is the monthly rent?', { target: llm.target });
+      const { events } = await ask('Is the monthly rent 1,250 dollars?', { target: llm.target });
       expect(events.at(-1)).toMatchObject({ type: 'done', message: { status: 'abstained' } });
       expect(llm.prompts).toHaveLength(2);
+    });
+
+    it('believes it at once for other questions', async () => {
+      await addVersion(user, 'Lease', [RENT]);
+      const llm = answering(() => notFound);
+      const { events } = await ask('What is the monthly rent?', { target: llm.target });
+      expect(events.at(-1)).toMatchObject({ type: 'done', message: { status: 'abstained' } });
+      expect(llm.prompts).toHaveLength(1);
     });
 
     it('still checks what it says then', async () => {
@@ -492,7 +502,7 @@ describe('asking a question', () => {
         const citations = [{ source: 'S1', quote: 'The monthly rent is 1,250 dollars.' }];
         return { answerable: true, sentences: [{ text: 'The rent is 900 dollars.', citations }] };
       });
-      const { events } = await ask('What is the monthly rent?', { target: llm.target });
+      const { events } = await ask('Is the monthly rent 1,250 dollars?', { target: llm.target });
       expect(events.at(-1)).toMatchObject({ type: 'done', message: { status: 'abstained' } });
     });
   });
