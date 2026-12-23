@@ -178,6 +178,19 @@ describe('buildPrompt', () => {
     expect(prompt.user.match(/<\s*\/\s*sources\s*>/g)).toHaveLength(1);
   });
 
+  it('points out the sources with fines, and only those', () => {
+    const fines = { ...source, text: '## 2. Fines\n\nParking without a permit costs 40 euros.' };
+    const { user } = buildPrompt('Is it free?', [source, fines], []);
+    expect(user).toMatch(/<\/sources>\n\nSource S2 has amounts that are fines.*\n\n<question>/);
+    expect(user).not.toContain('Source S1');
+
+    const bySection = buildPrompt('When?', [{ ...source, section: 'Rules > Penalties' }], []).user;
+    expect(bySection).toContain('Source S1 has amounts that are fines');
+    // Other uses of the word don't make every amount a fine.
+    const text = '# Quality\n\nA fine finish costs 20 dollars.';
+    expect(buildPrompt('When?', [{ ...source, text }], []).user).not.toContain('are fines');
+  });
+
   it('includes earlier turns', () => {
     const { user } = buildPrompt('And then?', [source], [{ question: 'Q1', answer: 'A1' }]);
     expect(user).toContain('<conversation>\nUser: Q1\nAnswer: A1\n</conversation>');

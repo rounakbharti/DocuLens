@@ -4,7 +4,7 @@ import type { Tx } from '../db/client.js';
 import { chunks, citations, documents, documentVersions, messages } from '../db/schema.js';
 import type { AnswerDraft, Question } from '../rag/answer.js';
 import { isFollowUp } from '../rag/follow-up.js';
-import { SYSTEM } from '../rag/prompt.js';
+import { PENALTIES, SYSTEM } from '../rag/prompt.js';
 
 // Like the stores, these run inside withUser, so an answer is only ever reused for its own user.
 
@@ -26,6 +26,7 @@ export async function answerKeyFor(
     .orderBy(asc(documents.activeVersionId));
   const parts = [
     SYSTEM,
+    PENALTIES,
     text.replace(/\s+/g, ' ').trim().toLowerCase(),
     versions.map(({ id }) => id),
     isFollowUp(text, history) ? history : [],
