@@ -98,7 +98,7 @@ describe('scoring', () => {
   });
 
   it.each<[string, Partial<Outcome>, object]>([
-    ['a wrong value', { answer: 'It is $1,400.' }, { correct: false }],
+    ['a wrong value', { answer: 'It is $1,400.' }, { correct: false, wrong: true }],
     ['a value of an old version', { answer: '$1,385, not $1,250' }, { outdated: true }],
     [
       'the wrong page',
@@ -111,7 +111,11 @@ describe('scoring', () => {
       { outdated: true },
     ],
     ['a missed passage', { retrieved: [] }, { found: false }],
-    ['no answer', { status: 'abstained' }, { behaved: false, correct: false, cited: false }],
+    [
+      'no answer',
+      { status: 'abstained' },
+      { behaved: false, correct: false, wrong: false, cited: false },
+    ],
   ])('notices %s', (_name, changes, expected) => {
     expect(score(question(), outcome(changes), active)).toMatchObject(expected);
   });
@@ -147,6 +151,7 @@ describe('scoring', () => {
     const results = [score(question(), outcome({ answer: 'It is | $1,400.' }), active)];
     const text = report(summarise(results), results, { Model: 'test' });
     expect(text).toContain('| Correct answers | 0% |');
+    expect(text).toContain('| Answers with a wrong or missing fact | 1 |');
     expect(text).toContain('| What is the rent? (rent) | missing: 1,385 | It is \\| $1,400. |');
   });
 });

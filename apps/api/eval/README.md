@@ -23,17 +23,16 @@ One run with the smaller model. More about it is in [results/latest.md](results/
 
 | Measure                                    | Result   |
 | ------------------------------------------ | -------- |
-| Questions passed on every count            | 87 of 88 |
-| Correct answers                            | 98.5%    |
+| Questions passed on every count            | 88 of 88 |
+| Correct answers                            | 100%     |
 | Answers that cite the expected page        | 100%     |
 | Made-up answers to unanswerable questions  | 0%       |
+| Answers with a wrong or missing fact       | 0        |
 | Answers with something from an old version | 0        |
 | Abstained rightly, of all times it did     | 100%     |
-| Time to the full answer, median            | 4.1 s    |
+| Time to the full answer, median            | 3.5 s    |
 
-The question that fails is "And with the concession?" as the third question of a conversation. DocuLens gives the concession price of another membership than the one the conversation is about.
-
-The app was improved while looking at the failures of these same questions, so expect somewhat lower scores on new ones. Answers also vary from run to run, by a question or two.
+The app was improved while looking at the failures of these same questions, so this doesn't mean that it is always right. Expect somewhat lower scores on new ones. Answers also vary from run to run, by a question or two.
 
 ## Limits and cache
 

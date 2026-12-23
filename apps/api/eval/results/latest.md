@@ -2,17 +2,18 @@
 
 | Measure | Result |
 | --- | --- |
-| Questions passed on every count | 98.9% |
-| Correct answers | 98.5% |
+| Questions passed on every count | 100% |
+| Correct answers | 100% |
 | Answers that cite the expected page | 100% |
 | Expected passages found by the search | 100% |
 | Abstained rightly, of all times it abstained | 100% |
 | Abstained, of all times it should have | 100% |
 | Made-up answers to unanswerable questions | 0% |
+| Answers with a wrong or missing fact | 0 |
 | Answers with something from an old version | 0 |
-| Time to the full answer, median | 4.1 s |
-| Time to the full answer, 95th percentile | 12.1 s |
-| Requests to Gemini | 104 |
+| Time to the full answer, median | 3.5 s |
+| Time to the full answer, 95th percentile | 9.8 s |
+| Requests to Gemini | 92 |
 | Requests to Voyage | 176 |
 
 ## By category
@@ -27,16 +28,14 @@
 | versioning | 6 of 6 |
 | injection | 4 of 4 |
 | cross-user | 4 of 4 |
-| follow-up | 7 of 8 |
+| follow-up | 8 of 8 |
 | reasoning | 6 of 6 |
 | wording | 5 of 5 |
 | partial | 2 of 2 |
 
 ## Failed questions
 
-| Question | Problem | Answer |
-| --- | --- | --- |
-| And with the concession? (hard-third-turn) | missing: 98 | A Junior, under 18 membership costs $24 for the concession price per year. [1] The documents don't say what the concession price for other memberships is. |
+None.
 
 ## Settings
 

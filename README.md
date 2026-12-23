@@ -156,18 +156,19 @@ The details, such as limits, retries, quotas and how numbers are compared, are i
 
 `pnpm eval` asks the real pipeline 88 questions about twelve made-up files: facts, table cells, scans, follow-ups, conflicting documents, old versions, planted instructions, other users' files, and questions that have no answer.
 
-| Measure                                    | Result                   |
-| ------------------------------------------ | ------------------------ |
-| Questions passed on every count            | **87 of 88** (98.9%)     |
-| Correct answers                            | **98.5%**                |
-| Answers that cite the expected page        | **100%**                 |
-| Made-up answers to unanswerable questions  | **0**                    |
-| Answers with something from an old version | **0**                    |
-| Time to the full answer                    | 4.1 s median, 12.1 s p95 |
+| Measure                                    | Result                  |
+| ------------------------------------------ | ----------------------- |
+| Questions passed on every count            | **88 of 88**            |
+| Correct answers                            | **100%**                |
+| Answers that cite the expected page        | **100%**                |
+| Made-up answers to unanswerable questions  | **0**                   |
+| Answers with a wrong or missing fact       | **0**                   |
+| Answers with something from an old version | **0**                   |
+| Time to the full answer                    | 3.5 s median, 9.8 s p95 |
 
-The one miss was “I couldn't find this” although the answer was there. I improved the app while looking at these same questions, so expect somewhat lower scores on new ones. The questions, the scoring and the results are in [apps/api/eval](apps/api/eval/README.md).
+This doesn't mean that it is always right. I improved the app while looking at these same questions, so expect somewhat lower scores on new ones, and answers vary a little from run to run. The questions, the scoring and the results are in [apps/api/eval](apps/api/eval/README.md).
 
-**357 unit and integration tests**, the latter against a real Postgres, cover user isolation, deletion, versions, extraction and the quote check. **28 browser tests** go through the app as a user would, and check accessibility and the browser console in both themes. CI runs all of them, plus a search for secrets in the whole history.
+**359 unit and integration tests**, the latter against a real Postgres, cover user isolation, deletion, versions, extraction and the quote check. **28 browser tests** go through the app as a user would, and check accessibility and the browser console in both themes. CI runs all of them, plus a search for secrets in the whole history.
 
 ## Decisions and trade-offs
 

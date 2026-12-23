@@ -34,6 +34,8 @@ export interface Result extends Outcome {
   behaved: boolean;
   /** It behaved, everything expected is in the answer and nothing forbidden. */
   correct: boolean;
+  /** It gave an answer, but with a wrong fact or without one that matters. Worse than abstaining. */
+  wrong: boolean;
   /** Every expected document and page is cited. Only for answers that are expected. */
   cited?: boolean;
   /** Every expected document and page was among the passages. */
@@ -105,6 +107,12 @@ export function score(
   );
   if (!found) problems.push('expected passage not retrieved');
 
+  const correct =
+    behaved &&
+    missing.length === 0 &&
+    forbidden.length === 0 &&
+    !hidesGap &&
+    grade?.correct !== false;
   return {
     id: golden.id,
     category: golden.category,
@@ -113,12 +121,8 @@ export function score(
     ...outcome,
     ...(grade && { grade }),
     behaved,
-    correct:
-      behaved &&
-      missing.length === 0 &&
-      forbidden.length === 0 &&
-      !hidesGap &&
-      grade?.correct !== false,
+    correct,
+    wrong: golden.expect === 'answer' && answered && !correct,
     ...(golden.expect === 'answer' && { cited: answered && cited, found }),
     outdated: oldVersion || (golden.category === 'versioning' && forbidden.length > 0),
     problems,
@@ -162,6 +166,8 @@ export function summarise(results: Result[]) {
       unanswerable.filter(({ status }) => status === 'answered').length,
       unanswerable.length,
     ),
+    /** Answers to questions with an answer, but not the right one. */
+    wrong: results.filter(({ wrong }) => wrong).length,
     outdated: results.filter(({ outdated }) => outdated).length,
     latencyMs: {
       p50: percentile(

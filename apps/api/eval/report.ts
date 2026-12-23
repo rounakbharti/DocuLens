@@ -26,6 +26,7 @@ ${table(
     ['Abstained rightly, of all times it abstained', percent(summary.abstainPrecision)],
     ['Abstained, of all times it should have', percent(summary.abstainRecall)],
     ['Made-up answers to unanswerable questions', percent(summary.hallucinations)],
+    ['Answers with a wrong or missing fact', String(summary.wrong)],
     ['Answers with something from an old version', String(summary.outdated)],
     ['Time to the full answer, median', seconds(summary.latencyMs.p50)],
     ['Time to the full answer, 95th percentile', seconds(summary.latencyMs.p95)],
