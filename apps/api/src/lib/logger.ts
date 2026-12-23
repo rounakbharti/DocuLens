@@ -1,8 +1,10 @@
 import { randomUUID } from 'node:crypto';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { DrizzleQueryError } from 'drizzle-orm';
-import { pino, type DestinationStream, type Logger } from 'pino';
+import { stdout } from 'node:process';
+import { multistream, pino, type DestinationStream, type Logger } from 'pino';
 import { pinoHttp } from 'pino-http';
+import roll from 'pino-roll';
 
 export type { Logger };
 
@@ -19,6 +21,21 @@ function serializeError(err: Error) {
 
 export function createLogger(level: string, destination?: DestinationStream): Logger {
   return pino({ level, serializers: { err: serializeError } }, destination);
+}
+
+/** Writes to the console and to files, of which only the newest are kept. */
+export async function consoleAndFiles(file: string): Promise<DestinationStream> {
+  const files = await roll({
+    file,
+    size: '5m',
+    limit: { count: 4, removeOtherLogFiles: true },
+    mkdir: true,
+    sync: true,
+  });
+  return multistream([
+    { level: 'trace', stream: stdout },
+    { level: 'trace', stream: files },
+  ]);
 }
 
 /**

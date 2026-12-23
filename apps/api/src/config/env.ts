@@ -22,6 +22,8 @@ const envSchema = z.object({
   // How relevant the best passage has to be, from 0 to 1, before the model is asked.
   GATE_THRESHOLD: z.coerce.number().min(0).max(1).default(0.35),
   LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).default('info'),
+  // Also writes the log to files with this name and a number, for when nothing collects it.
+  LOG_FILE: z.string().min(1).optional(),
   // Proxies in front of the API, used to find the client's address for rate limiting.
   // The web app is one, since it forwards /api requests.
   TRUST_PROXY_HOPS: z.coerce.number().int().min(0).default(1),

@@ -7,10 +7,13 @@ import { defaultLimits } from './config/limits.js';
 import { createDatabase } from './db/client.js';
 import { startIngestQueue } from './ingestion/queue.js';
 import { createIngestWorker } from './ingestion/worker.js';
-import { createLogger } from './lib/logger.js';
+import { consoleAndFiles, createLogger } from './lib/logger.js';
 
 const env = loadEnv();
-const logger = createLogger(env.LOG_LEVEL);
+const logger = createLogger(
+  env.LOG_LEVEL,
+  env.LOG_FILE === undefined ? undefined : await consoleAndFiles(env.LOG_FILE),
+);
 const db = createDatabase(env.DATABASE_URL, logger);
 const onCall = trackUsage(db, logger);
 
