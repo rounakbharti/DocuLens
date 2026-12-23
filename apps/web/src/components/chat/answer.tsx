@@ -5,6 +5,7 @@ import { secondaryButton } from '@/components/button';
 import { Icon } from '@/components/icons';
 import { LocalTime } from '@/components/local-time';
 import { CitationChip } from './citation-chip';
+import { parseTable, Table } from './passage';
 import { isDeleted, sourceName } from './source-name';
 
 interface AnswerProps {
@@ -17,11 +18,30 @@ interface AnswerProps {
   retryAt?: Message['retryAt'];
   /** Asks the question again. Left out where that would come out of order. */
   onRetry?: (() => void) | undefined;
-  /** `related` is true for a passage that came close but holds no answer. */
+  /** `related` is true for a passage that no answer could be confirmed from. */
   onOpenCitation: (citation: Citation, related?: boolean) => void;
 }
 
 const CITATION_LINK = '#citation-';
+
+const PREVIEW_ROWS = 5;
+
+/** The start of a passage. */
+function Preview({ citation: { passage, quote } }: { citation: Citation }) {
+  const rows = passage === null ? undefined : parseTable(passage);
+  if (!rows) {
+    return <p className="mt-1 line-clamp-2 font-serif text-base leading-6 text-muted">{quote}</p>;
+  }
+  const hidden = rows.length - 1 - PREVIEW_ROWS;
+  return (
+    <div className="mt-2 text-muted">
+      <Table rows={rows.slice(0, PREVIEW_ROWS + 1)} className="overflow-hidden" />
+      {hidden > 0 && (
+        <p className="mt-1 text-faint">{hidden === 1 ? '1 more row' : `${hidden} more rows`}</p>
+      )}
+    </div>
+  );
+}
 
 /** For when there is no answer. */
 function NoAnswer({ content, citations, onOpenCitation }: AnswerProps) {
@@ -39,20 +59,24 @@ function NoAnswer({ content, citations, onOpenCitation }: AnswerProps) {
       {passages.length > 0 && (
         <details className="mt-4 border-t border-line pt-4 text-sm">
           <summary className="cursor-pointer rounded font-medium">Closest passages I found</summary>
-          <p className="mt-2 text-muted">These don’t answer your question.</p>
+          <p className="mt-2 text-muted">
+            I couldn’t confirm an answer from these. Check them yourself.
+          </p>
           <ul className="mt-2 space-y-2">
             {passages.map((citation) => (
-              <li key={citation.position}>
+              <li
+                key={citation.position}
+                className="relative rounded-xl border border-line bg-surface px-4 py-3 transition hover:border-brand-line hover:shadow-lift"
+              >
+                {/* A button can't hold a table, so it covers the card instead. */}
                 <button
                   type="button"
                   onClick={() => onOpenCitation(citation, true)}
-                  className="w-full rounded-xl border border-line bg-surface px-4 py-3 text-left transition hover:border-brand-line hover:shadow-lift"
+                  className="text-left font-medium after:absolute after:inset-0 after:rounded-xl focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:outline-brand"
                 >
-                  <span className="font-medium">{sourceName(citation)}</span>
-                  <span className="mt-1 line-clamp-2 font-serif text-base leading-6 text-muted">
-                    {citation.quote}
-                  </span>
+                  {sourceName(citation)}
                 </button>
+                <Preview citation={citation} />
               </li>
             ))}
           </ul>

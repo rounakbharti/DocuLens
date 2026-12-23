@@ -22,7 +22,7 @@ interface Cell extends Range {
 }
 
 /** The cells of each row, or undefined if the text is not a Markdown table. */
-function parseTable(text: string): Cell[][] | undefined {
+export function parseTable(text: string): Cell[][] | undefined {
   const lines = text.split('\n');
   if (!/^\s*\|(\s*:?-+:?\s*\|)+\s*$/.test(lines[1] ?? '')) return undefined;
   if (!lines.every((line) => /^\s*\|.*\|\s*$/.test(line))) return undefined;
@@ -52,6 +52,54 @@ function parseTable(text: string): Cell[][] | undefined {
 
 const scrollTo = (element: HTMLElement | null) => element?.scrollIntoView({ block: 'center' });
 
+interface TableProps {
+  /** The first one is the header. */
+  rows: Cell[][];
+  /** The parts to highlight. */
+  ranges?: Range[];
+  className: string;
+}
+
+export function Table({ rows: [header = [], ...rows], ranges = [], className }: TableProps) {
+  const isQuoted = (cell: Cell) =>
+    ranges.some((range) => cell.start < range.end && range.start < cell.end);
+  const firstQuoted = [header, ...rows].flat().find(isQuoted);
+  const content = (cell: Cell) =>
+    isQuoted(cell) ? (
+      <mark ref={cell === firstQuoted ? scrollTo : undefined} className={markStyle}>
+        {cell.text}
+      </mark>
+    ) : (
+      cell.text
+    );
+  return (
+    <div className={`rounded-lg border border-line ${className}`}>
+      <table className="w-full text-left text-ink">
+        <thead className="bg-hover">
+          <tr>
+            {header.map((cell) => (
+              <th key={cell.start} scope="col" className="px-3 py-2 align-bottom font-semibold">
+                {content(cell)}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody className="divide-y divide-line">
+          {rows.map((row) => (
+            <tr key={row[0]?.start} className={row.some(isQuoted) ? 'bg-mark-soft' : undefined}>
+              {row.map((cell) => (
+                <td key={cell.start} className="px-3 py-2 align-top">
+                  {content(cell)}
+                </td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
 interface PassageProps {
   text: string;
   /** The part to highlight, with " … " where words were left out. */
@@ -63,46 +111,7 @@ export function Passage({ text, quote }: PassageProps) {
   const ranges = findQuote(text, quote);
   const table = parseTable(text);
 
-  if (table) {
-    const [header = [], ...rows] = table;
-    const isQuoted = (cell: Cell) =>
-      ranges.some((range) => cell.start < range.end && range.start < cell.end);
-    const firstQuoted = table.flat().find(isQuoted);
-    const content = (cell: Cell) =>
-      isQuoted(cell) ? (
-        <mark ref={cell === firstQuoted ? scrollTo : undefined} className={markStyle}>
-          {cell.text}
-        </mark>
-      ) : (
-        cell.text
-      );
-    return (
-      <div className="overflow-x-auto rounded-lg border border-line">
-        <table className="w-full text-left text-ink">
-          <thead className="bg-hover">
-            <tr>
-              {header.map((cell) => (
-                <th key={cell.start} scope="col" className="px-3 py-2 align-bottom font-semibold">
-                  {content(cell)}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-line">
-            {rows.map((row) => (
-              <tr key={row[0]?.start} className={row.some(isQuoted) ? 'bg-mark-soft' : undefined}>
-                {row.map((cell) => (
-                  <td key={cell.start} className="px-3 py-2 align-top">
-                    {content(cell)}
-                  </td>
-                ))}
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-    );
-  }
+  if (table) return <Table rows={table} ranges={ranges} className="overflow-x-auto" />;
 
   const nodes: ReactNode[] = [];
   let end = 0;

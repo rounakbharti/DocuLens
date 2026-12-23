@@ -11,7 +11,7 @@ interface ChatState {
   setDraft: (update: string | ((current: string) => string)) => void;
   /** The id of the conversation that has to send the draft as soon as its page is there. */
   sendDraftInRef: RefObject<string | undefined>;
-  /** Shows a source. Set `related` for a passage that came close but holds no answer. */
+  /** Shows a source. Set `related` for a passage that no answer could be confirmed from. */
   openCitation: (citation: Citation, related?: boolean) => void;
 }
 

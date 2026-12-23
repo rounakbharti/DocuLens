@@ -6,7 +6,7 @@ import { Passage } from './passage';
 
 interface CitationPanelProps {
   citation: Citation;
-  /** Set for a passage that came close but holds no answer. */
+  /** Set for a passage that came close, but that no answer could be confirmed from. */
   related: boolean;
   onClose: () => void;
 }
@@ -39,7 +39,11 @@ export function CitationPanel({ citation, related, onClose }: CitationPanelProps
         </>
       }
     >
-      {related && <p className="mb-2 font-medium">This passage doesn’t answer your question.</p>}
+      {related && (
+        <p className="mb-2 font-medium">
+          I couldn’t confirm an answer from this passage. Check it yourself.
+        </p>
+      )}
       <p className="flex flex-wrap items-center gap-2 text-xs font-medium">
         {page !== null && (
           <span className="rounded-full bg-brand-soft px-2.5 py-1 text-brand-ink">Page {page}</span>
