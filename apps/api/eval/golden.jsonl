@@ -80,3 +80,8 @@
 {"id":"table-year-in-caption","category":"table","question":"How many hours of downtime did the Mallow Bridge pumping station have in 2025?","facts":["24"],"sources":[{"document":"Harrow Vale Water Report","page":3}]}
 {"id":"table-unit-in-header","category":"table","question":"How many cubic metres a day could the Juniper Rise pumping station handle in 2025?","facts":["3,877"],"sources":[{"document":"Harrow Vale Water Report","page":2}]}
 {"id":"none-other-year","category":"unanswerable","question":"How many hours of downtime did the Mallow Bridge pumping station have in 2023?","expect":"abstain"}
+{"id":"table-range","category":"table","question":"What is the fare for a van that is 7 metres long on the Bramble Sound ferry?","facts":["52"],"sources":[{"document":"Bramble Sound Ferry Guide"}]}
+{"id":"table-range-open","category":"table","question":"How much does the Bramble Sound ferry cost for a car that is 4 metres long?","facts":["38"],"sources":[{"document":"Bramble Sound Ferry Guide"}]}
+{"id":"none-outside-range","category":"unanswerable","question":"What is the fare for a truck that is 15 metres long on the Bramble Sound ferry?","expect":"abstain"}
+{"id":"fact-yes-no","category":"fact","question":"Is it free to take a bicycle on the Bramble Sound ferry?","facts":["4"],"sources":[{"document":"Bramble Sound Ferry Guide"}],"reference":"No, it is not free. A bicycle costs $4 on top of the fare for the passenger."}
+{"id":"fact-penalty","category":"fact","question":"What happens if I board the Bramble Sound ferry without a ticket?","facts":["85",["penalty","penalties","fine","fined"]],"sources":[{"document":"Bramble Sound Ferry Guide"}]}
