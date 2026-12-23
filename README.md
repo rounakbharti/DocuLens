@@ -52,8 +52,6 @@ Every answer shows the exact sentence that proves it. If there is none, DocuLens
 
 ## Run it
 
-> **Live demo:** coming soon
-
 You need [Node.js](https://nodejs.org) 22.13 or newer, [pnpm](https://pnpm.io) (`corepack enable` sets it up), Docker, and two free API keys: one for [Gemini](https://aistudio.google.com/apikey) and one for [Voyage AI](https://dashboard.voyageai.com).
 
 ```sh

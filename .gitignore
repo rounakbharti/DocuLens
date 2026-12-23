@@ -19,3 +19,5 @@ playwright-report/
 
 # Replies of the AI services, kept by the evaluation
 apps/api/eval/.cache/
+# Every answer of a run. The summary next to it is kept.
+apps/api/eval/results/*.json

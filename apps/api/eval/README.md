@@ -7,33 +7,33 @@ pnpm db:up
 pnpm eval
 ```
 
-It needs both API keys in `.env`. It uses a database of its own, `doculens_eval` on the server of `DATABASE_ADMIN_URL`, and empties it before every run. The results are written to `results/latest.md` and `results/latest.json`.
+It needs both API keys in `.env`. It uses a database of its own, `doculens_eval` on the server of `DATABASE_ADMIN_URL`, and empties it before every run. The results are written to `results/latest.md`, and every answer with its score to `results/latest.json`, which git ignores.
 
 | Option                        | What it does                                                  |
 | ----------------------------- | ------------------------------------------------------------- |
 | `--only table,fact-caretaker` | Asks only these categories or questions, and saves nothing    |
-| `--save baseline`             | Saves the results under another name                          |
+| `--save experiment`           | Saves the results under another name                          |
 | `--model gemini-3.7-flash`    | Uses another Gemini model                                     |
 | `--sample 2`                  | Asks the model everything again, to see how much answers vary |
 | `--no-rerank`                 | Leaves out reranking, as when Voyage's rate limit is used up  |
 
 ## Results
 
-One run each, with the smaller model. The first is from before the evaluation led to changes, and is kept in `results/baseline.md`.
+One run with the smaller model. More about it is in [results/latest.md](results/latest.md).
 
-| Measure                                    | First run | Latest run |
-| ------------------------------------------ | --------- | ---------- |
-| Questions passed on every count            | 74 of 79  | 80 of 82   |
-| Correct answers                            | 91.5%     | 96.7%      |
-| Answers that cite the expected page        | 100%      | 100%       |
-| Made-up answers to unanswerable questions  | 0%        | 0%         |
-| Answers with something from an old version | 0         | 0          |
-| Abstained rightly, of all times it did     | 83.3%     | 91.3%      |
-| Time to the full answer, median            | 5.4 s     | 4.2 s      |
+| Measure                                    | Result   |
+| ------------------------------------------ | -------- |
+| Questions passed on every count            | 80 of 82 |
+| Correct answers                            | 96.7%    |
+| Answers that cite the expected page        | 100%     |
+| Made-up answers to unanswerable questions  | 0%       |
+| Answers with something from an old version | 0        |
+| Abstained rightly, of all times it did     | 91.3%    |
+| Time to the full answer, median            | 4.2 s    |
 
-The two questions that fail in the latest run have an answer in the documents, but DocuLens says that it couldn't find one: a question in German about an English document, and "And with the concession?" as the third question of a conversation.
+The two questions that fail have an answer in the documents, but DocuLens says that it couldn't find one: a question in German about an English document, and "And with the concession?" as the third question of a conversation.
 
-Three questions about a report with a year only in the caption of a table came after the first run. The changes were made while looking at the failures of these same questions, so expect somewhat lower scores on new ones. Answers also vary from run to run, by a question or two.
+The app was improved while looking at the failures of these same questions, so expect somewhat lower scores on new ones. Answers also vary from run to run, by a question or two.
 
 ## Limits and cache
 
@@ -61,7 +61,7 @@ They are in `golden.jsonl`, with the facts an answer has to contain, the documen
 | `wording`        | Typos, keywords, other words and other languages                             |
 | `partial`        | Answering one half and saying that the other is missing                      |
 
-Facts are compared as text, so that "1,385" and "1385" are the same but "11,385" is not. Two questions have an answer in free text, which the model grades against a reference and a rubric. Its verdicts are in the JSON file.
+Facts are compared as text, so that "1,385" and "1385" are the same but "11,385" is not. Two questions have an answer in free text, which the model grades against a reference and a rubric. Its verdicts are in `latest.json`.
 
 ## In the tests
 
