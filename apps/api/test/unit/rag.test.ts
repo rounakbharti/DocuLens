@@ -181,14 +181,27 @@ describe('buildPrompt', () => {
   it('points out the sources with fines, and only those', () => {
     const fines = { ...source, text: '## 2. Fines\n\nParking without a permit costs 40 euros.' };
     const { user } = buildPrompt('Is it free?', [source, fines], []);
-    expect(user).toMatch(/<\/sources>\n\nSource S2 has amounts that are fines.*\n\n<question>/);
+    expect(user).toMatch(/Source S2 has amounts below a heading about fines.*\n\n<question>/);
     expect(user).not.toContain('Source S1');
 
     const bySection = buildPrompt('When?', [{ ...source, section: 'Rules > Penalties' }], []).user;
-    expect(bySection).toContain('Source S1 has amounts that are fines');
+    expect(bySection).toContain('Source S1 has amounts below a heading about fines');
     // Other uses of the word don't make every amount a fine.
     const text = '# Quality\n\nA fine finish costs 20 dollars.';
-    expect(buildPrompt('When?', [{ ...source, text }], []).user).not.toContain('are fines');
+    expect(buildPrompt('When?', [{ ...source, text }], []).user).not.toContain('about fines');
+  });
+
+  it('says what settles a question that can be answered with yes or no', () => {
+    for (const question of [
+      'Is parking free?',
+      'And can I bring a dog?',
+      '“Do I need a permit?”',
+    ]) {
+      expect(buildPrompt(question, [source], []).user, question).toContain('yes or no question');
+    }
+    for (const question of ['What is the rent?', 'Island tours: when?', 'How much is it?']) {
+      expect(buildPrompt(question, [source], []).user, question).not.toContain('yes or no');
+    }
   });
 
   it('includes earlier turns', () => {

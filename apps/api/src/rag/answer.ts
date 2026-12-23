@@ -15,6 +15,8 @@ export const NOTHING_TO_SEARCH =
 const FIRST_WORDS_TIMEOUT_MS = 12_000;
 /** How long to go on trying when the AI service is overloaded, before giving up. */
 const BUSY_PATIENCE_MS = 30_000;
+/** From this relevance on, it is worth asking again when the model finds no answer. */
+const SECOND_LOOK_RELEVANCE = 0.6;
 const RELATED_PASSAGES = 3;
 const EXCERPT_LENGTH = 200;
 const MAX_GAPS = 2;
@@ -195,16 +197,30 @@ export async function answerQuestion(
 
   emit({ type: 'status', step: 'answering' });
   let isBusy = false;
-  const stream = deps.llm.streamText(buildPrompt(question, sources, history), {
-    signal,
-    schema: Answer,
-    timeoutMs: FIRST_WORDS_TIMEOUT_MS,
-    patienceMs: BUSY_PATIENCE_MS,
-    onBusy: () => {
-      if (!isBusy) emit({ type: 'status', step: 'busy' });
-      isBusy = true;
-    },
-  });
+  const askModel = (secondLook: boolean) =>
+    readSentences(
+      deps.llm.streamText(buildPrompt(question, sources, history, { secondLook }), {
+        signal,
+        schema: Answer,
+        timeoutMs: FIRST_WORDS_TIMEOUT_MS,
+        patienceMs: BUSY_PATIENCE_MS,
+        onBusy: () => {
+          if (!isBusy) emit({ type: 'status', step: 'busy' });
+          isBusy = true;
+        },
+      }),
+    );
+  /** Asks again if there is no answer although the passages fit the question well. */
+  async function* sentencesOfAnswer() {
+    let isEmpty = true;
+    for await (const sentence of askModel(false)) {
+      isEmpty = false;
+      yield sentence;
+    }
+    if (!isEmpty || relevance === undefined || relevance < SECOND_LOOK_RELEVANCE) return;
+    deps.logger.info({ relevance }, 'no answer at first, looking again');
+    yield* askModel(true);
+  }
 
   const write = (text: string, marks = '') => {
     const addition = `${separator(previous, text)}${text}${marks && ` ${marks}`}`;
@@ -216,7 +232,7 @@ export async function answerQuestion(
   let previous: string | undefined;
   let removed = 0;
   const gaps = new Set<string>();
-  for await (const sentence of readSentences(stream)) {
+  for await (const sentence of sentencesOfAnswer()) {
     signal.throwIfAborted();
     if (isBusy) emit({ type: 'status', step: 'answering' });
     isBusy = false;

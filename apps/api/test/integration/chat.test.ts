@@ -386,12 +386,16 @@ describe('asking a question', () => {
     const { target, prompts } = answering(() => ({ answerable: false, sentences: [] }));
 
     await ask('What is the monthly rent of the palace?', { target });
-    expect(prompts).toHaveLength(1);
-    expect(sourcesIn(prompts[0] as Prompt).map(({ text }) => text)).toEqual([RENT]);
+    // It is asked twice, because it finds no answer the first time.
+    expect(prompts).toHaveLength(2);
+    for (const prompt of prompts) {
+      expect(sourcesIn(prompt).map(({ text }) => text)).toEqual([RENT]);
+      expect(prompt.user).not.toContain('is zero');
+    }
 
     const { message } = await ask('The palace?', { target, documentIds: [secret.id] });
     expect(message?.content).toBe(NOTHING_TO_SEARCH);
-    expect(prompts).toHaveLength(1);
+    expect(prompts).toHaveLength(2);
   });
 
   it('searches only active versions and the chosen documents', async () => {
@@ -458,6 +462,39 @@ describe('asking a question', () => {
       ['What is the rent?', null],
       ['', 'error'],
     ]);
+  });
+
+  describe('when the model finds no answer', () => {
+    const notFound = { answerable: false, sentences: [] };
+
+    it('asks once more if the passages fit the question well', async () => {
+      await addVersion(user, 'Lease', [RENT]);
+      const llm = answering((prompt) =>
+        prompt.user.includes('A first look') ? quoteBestSentence(prompt) : notFound,
+      );
+      const { events } = await ask('What is the monthly rent?', { target: llm.target });
+      expect(events.at(-1)).toMatchObject({ type: 'done', message: { status: 'answered' } });
+      expect(llm.prompts).toHaveLength(2);
+    });
+
+    it('believes it the second time', async () => {
+      await addVersion(user, 'Lease', [RENT]);
+      const llm = answering(() => notFound);
+      const { events } = await ask('What is the monthly rent?', { target: llm.target });
+      expect(events.at(-1)).toMatchObject({ type: 'done', message: { status: 'abstained' } });
+      expect(llm.prompts).toHaveLength(2);
+    });
+
+    it('still checks what it says then', async () => {
+      await addVersion(user, 'Lease', [RENT]);
+      const llm = answering((prompt) => {
+        if (!prompt.user.includes('A first look')) return notFound;
+        const citations = [{ source: 'S1', quote: 'The monthly rent is 1,250 dollars.' }];
+        return { answerable: true, sentences: [{ text: 'The rent is 900 dollars.', citations }] };
+      });
+      const { events } = await ask('What is the monthly rent?', { target: llm.target });
+      expect(events.at(-1)).toMatchObject({ type: 'done', message: { status: 'abstained' } });
+    });
   });
 
   it('says that the AI service is busy until the answer comes', async () => {

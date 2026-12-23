@@ -47,7 +47,20 @@ Earlier turns are only there to show what the question refers to. They are not a
 
 /** Said once more next to the question, because smaller models tend to copy "costs" regardless. */
 export const PENALTIES =
-  'has amounts that are fines, below a heading that says so. If you mention one, give it a sentence of its own that calls it a fine, as in "The fine for smoking is 50 dollars." Never write that breaking a rule "costs" an amount.';
+  'has amounts below a heading about fines. They are fines, not prices. Never write that something "costs" such an amount. Mention them only if the question is about breaking a rule, as in "The fine for smoking is 50 dollars."';
+
+/** Smaller models tend to find such a question unanswerable if no source repeats its words. */
+export const YES_OR_NO =
+  'This is a yes or no question. The prices, rules, limits and lists in the sources can answer it in other words: what has a price is not free. Begin the first sentence with "Yes" or "No", and give the facts that prove it. If it is different for some, say for whom. If the sources don\'t mention the subject, the question is not answerable.';
+
+/** For a second attempt, when the first one found nothing in passages that fit the question well. */
+export const SECOND_LOOK =
+  'A first look at the sources found no answer. Go through them once more, one by one, because an answer can be in a table or in other words than the question. If there really is none, set "answerable" to false.';
+
+const isYesOrNo = (question: string) =>
+  /^\W*(?:(?:and|but|so) )?(?:is|are|was|were|do|does|did|can|could|may|must|should|has|have|had|will|would|am)\b/i.test(
+    question,
+  );
 
 const isAboutPenalties = ({ section, text }: Source) =>
   /\b(?:fines?|penalt(?:y|ies))\b/i.test(section ?? '') ||
@@ -68,7 +81,12 @@ const attribute = (value: string) => value.replace(/["<>\n]/g, ' ');
 
 export const sourceId = (index: number) => `S${index + 1}`;
 
-export function buildPrompt(question: string, sources: Source[], history: Turn[]): Prompt {
+export function buildPrompt(
+  question: string,
+  sources: Source[],
+  history: Turn[],
+  { secondLook = false } = {},
+): Prompt {
   const excerpts = sources.map((source, i) => {
     const section = source.section ? ` section="${attribute(source.section)}"` : '';
     return `<source id="${sourceId(i)}" document="${attribute(source.documentTitle)}"${section}${pages(source)}>\n${neutralise(source.text)}\n</source>`;
@@ -85,7 +103,9 @@ export function buildPrompt(question: string, sources: Source[], history: Turn[]
     user: [
       `<sources>\n${excerpts.join('\n')}\n</sources>`,
       ...(turns.length > 0 ? [`<conversation>\n${turns.join('\n\n')}\n</conversation>`] : []),
+      ...(isYesOrNo(question) ? [YES_OR_NO] : []),
       ...withPenalties.map((id) => `Source ${id} ${PENALTIES}`),
+      ...(secondLook ? [SECOND_LOOK] : []),
       `<question>\n${neutralise(question)}\n</question>`,
     ].join('\n\n'),
   };
