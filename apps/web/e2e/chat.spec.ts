@@ -49,7 +49,7 @@ test('ask a question, check its source and stop a long answer', async ({ page })
   await expect(log).toContainText('I couldn’t find this in your documents.');
   await log.getByText('Closest passages I found').click();
   await log.getByRole('button', { name: /^Lease, page 1/ }).click();
-  await expect(source).toContainText('This passage doesn’t answer your question.');
+  await expect(source).toContainText('I couldn’t confirm an answer from this passage.');
   await source.getByRole('button', { name: 'Close' }).click();
 
   // Stopping has to reach the API through the web server, or it would go on writing.
@@ -121,6 +121,89 @@ test('a table is shown as one in the source panel', async ({ page }) => {
   const source = page.getByRole('dialog', { name: 'Fees' });
   await expect(source.getByRole('columnheader', { name: 'Service' })).toBeVisible();
   await expect(source.getByRole('cell', { name: '120' }).locator('mark')).toBeVisible();
+});
+
+test('tables among the closest passages are shown as tables', async ({ page }) => {
+  await signUp(page);
+  await page.getByLabel(/Choose files/).setInputFiles({
+    name: 'Fees.md',
+    mimeType: 'text/markdown',
+    buffer: Buffer.from('| Service | Fee |\n| --- | --- |\n| Lost key | 35 |\n| Parking | 120 |'),
+  });
+  await expect(page.getByRole('list', { name: 'Your documents' })).toContainText('Ready');
+  await page.getByRole('link', { name: 'Chat', exact: true }).click();
+  await page.getByRole('textbox', { name: 'Your question' }).fill('Who won the match?');
+  await page.getByRole('button', { name: 'Ask' }).click();
+
+  // The page of the new conversation replaces this one, and what was opened on it.
+  await expect(page).toHaveURL(/\/app\/chat\/[0-9a-f-]{36}$/);
+  const log = page.getByRole('log');
+  await log.getByText('Closest passages I found').click();
+  await expect(log).toContainText('I couldn’t confirm an answer from these.');
+  await expect(log.getByRole('cell', { name: 'Lost key' })).toBeVisible();
+  await expect(log).not.toContainText('| --- |');
+  // The whole card opens the passage, not only its title.
+  await log.getByRole('listitem').filter({ hasText: 'Lost key' }).click();
+  await expect(page.getByRole('dialog', { name: 'Fees' })).toBeVisible();
+});
+
+test('says that the AI service is busy while it tries again', async ({ page }) => {
+  await signUp(page);
+  await page.getByLabel(/Choose files/).setInputFiles({
+    name: 'Parking.txt',
+    mimeType: 'text/plain',
+    buffer: Buffer.from('The busy car park closes at 23:00.'),
+  });
+  await expect(page.getByRole('list', { name: 'Your documents' })).toContainText('Ready');
+  await page.getByRole('link', { name: 'Chat', exact: true }).click();
+  await page
+    .getByRole('textbox', { name: 'Your question' })
+    .fill('When does it close, the busy car park?');
+  await page.getByRole('button', { name: 'Ask' }).click();
+  await expect(page.getByText('The AI service is busy, trying again…')).toBeVisible();
+  await expect(page.getByRole('log')).toContainText('The busy car park closes at 23:00.');
+  await expect(page.getByText('The AI service is busy, trying again…')).toBeHidden();
+});
+
+test('choose which documents are searched', async ({ page }) => {
+  await signUp(page);
+  await page.getByLabel(/Choose files/).setInputFiles(
+    ['North', 'South', 'East', 'West', 'Centre', 'Harbour'].map((name) => ({
+      name: `${name}.txt`,
+      mimeType: 'text/plain',
+      buffer: Buffer.from(`The parking permit costs money in the ${name} district.`),
+    })),
+  );
+  await expect(
+    page.getByRole('list', { name: 'Your documents' }).getByText('Ready', { exact: true }),
+  ).toHaveCount(6);
+  await page.getByRole('link', { name: 'Chat', exact: true }).click();
+
+  const picker = page.getByRole('button', { name: /^Searching:/ });
+  await expect(picker).toHaveText('Searching: All 6 documents');
+  await picker.hover();
+  await expect(page.getByText('Choose which documents to search')).toBeVisible();
+  await picker.click();
+  await page.getByRole('searchbox', { name: 'Find a document' }).fill('sou');
+  await expect(page.getByRole('checkbox')).toHaveCount(1);
+  await page.getByRole('checkbox', { name: 'South' }).check();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('checkbox')).toHaveCount(0);
+  await expect(picker).toBeFocused();
+  await expect(picker).toHaveText('Searching: 1 of 6 documents');
+
+  const input = page.getByRole('textbox', { name: 'Your question' });
+  const asked = page.waitForRequest('**/api/conversations/*/messages');
+  await input.fill('Where does the parking permit cost money?');
+  await input.press('Enter');
+  expect(((await asked).postDataJSON() as { documentIds: string[] }).documentIds).toHaveLength(1);
+  await expect(
+    page.getByRole('log').getByRole('button', { name: /^Source 1: South/ }),
+  ).toBeVisible();
+
+  await page.getByRole('button', { name: 'Remove South' }).click();
+  await expect(picker).toHaveText('Searching: All 6 documents');
+  await expect(input).toBeFocused();
 });
 
 test('a question that is stopped before it is sent is given back', async ({ page }) => {

@@ -21,13 +21,14 @@ import { LogoMark } from '@/components/logo';
 import { useHydrated } from '@/lib/use-hydrated';
 import { Answer } from './answer';
 import { QUESTION_ID, useChatState } from './chat-state';
-import { ScopePicker, useScope } from './scope';
+import { ScopeChips, ScopePicker, useScope } from './scope';
 import { useChat, withoutFailedAttempt } from './use-chat';
 
 const SUGGESTIONS = 4;
 const statusText = {
   searching: 'Searching your documents…',
   answering: 'Writing an answer…',
+  busy: 'The AI service is busy, trying again…',
 };
 
 /** Puts the logo next to what DocuLens says. */
@@ -233,6 +234,7 @@ export function Chat({ conversation, documents }: ChatProps) {
             </p>
           )}
           <div className="rounded-2xl border border-line-strong bg-surface p-2 shadow-lift transition-colors focus-within:border-brand">
+            <ScopeChips documents={searchable} scope={scope} />
             <textarea
               id={QUESTION_ID}
               value={question}
