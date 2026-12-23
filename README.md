@@ -15,11 +15,54 @@ Every answer shows the exact sentence that proves it. If there is none, DocuLens
 ![Express](https://img.shields.io/badge/Express-5-444444?logo=express&logoColor=white)
 ![Postgres](https://img.shields.io/badge/Postgres-17_+_pgvector-4169e1?logo=postgresql&logoColor=white)
 
-[Run it](#run-it) · [How it works](#how-it-works) · [Quality](#quality) · [Decisions](#decisions-and-trade-offs) · [Not built](#what-i-chose-not-to-build) · [Risks](#the-biggest-risks) · [AI setup](#ai-setup)
-
-<img src="docs/screenshots/landing.webp" width="900" alt="The landing page, with a lens that brings the text of a contract into focus">
+[Demo](#demo-video) · [Architecture](#system-architecture) · [Run it](#run-it) · [How it works](#how-it-works) · [Quality](#quality) · [Decisions](#decisions-and-trade-offs) · [Not built](#what-i-chose-not-to-build) · [Risks](#the-biggest-risks) · [AI setup](#ai-setup)
 
 </div>
+
+## Demo video
+
+<div align="center">
+
+[![Watch the demo](https://img.shields.io/badge/%E2%96%B6_Watch_the_demo-7c3aed?style=for-the-badge)](DEMO_VIDEO_LINK)
+
+A walk through the app, and the decision I'd defend hardest
+
+</div>
+
+## System architecture
+
+<div align="center">
+
+<img src="docs/architecture.png" width="100%" alt="The system architecture: browser, web app, API, document processing, question answering, Postgres and the AI services">
+
+From the upload (U1 to U7) and the question (Q1 to Q8) to an answer that is proven by a quote. Click the diagram to enlarge it.
+
+</div>
+
+## The app
+
+<table>
+<tr>
+<td colspan="2"><img src="docs/screenshots/landing.webp" width="100%" alt="The landing page, with a lens that brings the text of a contract into focus"></td>
+</tr>
+<tr>
+<td colspan="2" align="center"><b>Home page</b></td>
+</tr>
+<tr>
+<td width="50%"><img src="docs/screenshots/answers.webp" alt="Two answers with their sources, and a question that the documents don't answer"></td>
+<td width="50%"><img src="docs/screenshots/source.webp" alt="The source of an answer, with the quoted table row highlighted"></td>
+</tr>
+<tr>
+<td align="center"><b>Answers</b> with sources, or an honest “I couldn't find this”</td>
+<td align="center"><b>Proof</b> in one click, here a row of a table on page 2</td>
+</tr>
+<tr>
+<td colspan="2"><img src="docs/screenshots/library.webp" width="100%" alt="The document library, with a card for each file"></td>
+</tr>
+<tr>
+<td colspan="2" align="center"><b>Document library</b></td>
+</tr>
+</table>
 
 ## What users asked for, and what they get
 
@@ -32,23 +75,6 @@ Every answer shows the exact sentence that proves it. If there is none, DocuLens
 | “Long PDFs full of tables, not neat text”         | Tables are rebuilt from the layout of the page. Scans and difficult tables are read as images and compared with the text.                                              |
 | “Half my documents were written by other people”  | Document text is treated as data, never as instructions, and an answer still has to pass the quote check.                                                              |
 | “When I delete something, I expect it to be gone” | One transaction removes the file, its passages, search data, jobs and quotes. A test then searches the whole database for what's left.                                 |
-
-<table>
-<tr>
-<td width="50%"><img src="docs/screenshots/answers.webp" alt="Two answers with their sources, and a question that the documents don't answer"></td>
-<td width="50%"><img src="docs/screenshots/source.webp" alt="The source of an answer, with the quoted table row highlighted"></td>
-</tr>
-<tr>
-<td align="center">Answers with sources, or an honest “I couldn't find this”</td>
-<td align="center">One click shows the proof, here a row of a table on page 2</td>
-</tr>
-</table>
-
-<details>
-<summary><b>The document library</b></summary>
-<br>
-<img src="docs/screenshots/library.webp" width="900" alt="The document library, with a card for each file">
-</details>
 
 ## Run it
 
@@ -63,10 +89,10 @@ pnpm start              # starts the database, updates its schema, builds and ru
 
 Then open **http://localhost:3000**, create an account and upload a document.
 
-On the free plan, Voyage allows three requests a minute. A long document or several files at once can take a few minutes.
+> [!NOTE]
+> On the free plan, Voyage allows three requests a minute. A long document or several files at once can take a few minutes.
 
-<details>
-<summary><b>All commands</b></summary>
+### All commands
 
 | Command            | What it does                                                     |
 | ------------------ | ---------------------------------------------------------------- |
@@ -84,32 +110,23 @@ On the free plan, Voyage allows three requests a minute. A long document or seve
 | `pnpm db:generate` | Create a migration from schema changes                           |
 | `pnpm reindex`     | Process documents again after a change to processing             |
 
-Before the first `pnpm e2e`, install its browser with `pnpm --filter @doculens/web exec playwright install chromium`. It uses the same ports as the app, so stop that first, or set `WEB_ORIGIN` and `API_URL` to other local addresses.
-
-</details>
+> [!TIP]
+> Before the first `pnpm e2e`, install its browser with `pnpm --filter @doculens/web exec playwright install chromium`. It uses the same ports as the app, so stop that first, or set `WEB_ORIGIN` and `API_URL` to other local addresses.
 
 ## How it works
 
-```mermaid
-flowchart LR
-    B([Browser]) --> W["Web<br/>Next.js"]
-    W -- "/api" --> A["API<br/>Express"]
-    A --> P[("Postgres<br/>pgvector · full text<br/>files · job queue")]
-    K["Worker<br/>pg-boss"] --> P
-    A --> G["Gemini<br/>answers"]
-    A --> V["Voyage AI<br/>embeddings · reranking"]
-    K --> G
-    K --> V
-```
+### When you upload a file
 
-**When you upload a file**, a background job turns it into passages that can be searched and cited.
+A background job turns it into passages that can be searched and cited.
 
 1. **Read** the text page by page, and rebuild columns, headings and tables from the layout. Scans and complicated tables go to Gemini as images.
 2. **Split** at headings into passages of about 600 tokens. Tables stay whole, and long ones repeat their header.
 3. **Describe and embed** each passage together with its title and section, so that it makes sense alone.
 4. **Switch** to the new version in one transaction. Until then, and if anything fails, the old one stays in use.
 
-**When you ask a question**, the model only gets to write what the documents can prove.
+### When you ask a question
+
+The model only gets to write what the documents can prove.
 
 ```mermaid
 flowchart TD
@@ -123,8 +140,7 @@ flowchart TD
     C -- "no, sentence dropped" --> N
 ```
 
-<details>
-<summary><b>Data model</b></summary>
+### Data model
 
 | Table                             | Holds                                                                           |
 | --------------------------------- | ------------------------------------------------------------------------------- |
@@ -136,8 +152,6 @@ flowchart TD
 | `citations`                       | The quote behind each sentence, linked to its passage and version               |
 
 Every table with user data carries the `user_id`, also in its foreign keys, and has a row-level security policy.
-
-</details>
 
 The details, such as limits, retries, quotas and how numbers are compared, are in [docs/how-it-works.md](docs/how-it-works.md).
 
@@ -166,7 +180,8 @@ The details, such as limits, retries, quotas and how numbers are compared, are i
 | Answers with something from an old version | **0**                   |
 | Time to the full answer                    | 3.5 s median, 9.8 s p95 |
 
-This doesn't mean that it is always right. I improved the app while looking at these same questions, so expect somewhat lower scores on new ones, and answers vary a little from run to run. The questions, the scoring and the results are in [apps/api/eval](apps/api/eval/README.md).
+> [!NOTE]
+> This doesn't mean that it is always right. I improved the app while looking at these same questions, so expect somewhat lower scores on new ones, and answers vary a little from run to run. The questions, the scoring and the results are in [apps/api/eval](apps/api/eval/README.md).
 
 **359 unit and integration tests**, the latter against a real Postgres, cover user isolation, deletion, versions, extraction and the quote check. **28 browser tests** go through the app as a user would, and check accessibility and the browser console in both themes. CI runs all of them, plus a search for secrets in the whole history.
 
@@ -183,7 +198,8 @@ This doesn't mean that it is always right. I improved the app while looking at t
 | **Free tiers** of Gemini and Voyage                     | Anyone can run it without paying                                                                       | Daily limits, and Google may use what is sent on the free tier. Real documents need a paid key |
 | **Own login** with argon2id and server-side sessions    | Small, no third party sees the users, and logging out really ends a session                            | No password reset yet                                                                          |
 
-**The one I'd defend hardest** is checking quotes in code. It makes some answers shorter than they could be, but it turns “trust the model” into something that can be tested.
+> [!IMPORTANT]
+> **The one I'd defend hardest** is checking quotes in code. It makes some answers shorter than they could be, but it turns “trust the model” into something that can be tested.
 
 ## What I chose not to build
 
