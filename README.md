@@ -154,20 +154,20 @@ The details, such as limits, retries, quotas and how numbers are compared, are i
 
 ## Quality
 
-`pnpm eval` asks the real pipeline 87 questions about twelve made-up files: facts, table cells, scans, follow-ups, conflicting documents, old versions, planted instructions, other users' files, and questions that have no answer.
+`pnpm eval` asks the real pipeline 88 questions about twelve made-up files: facts, table cells, scans, follow-ups, conflicting documents, old versions, planted instructions, other users' files, and questions that have no answer.
 
 | Measure                                    | Result                   |
 | ------------------------------------------ | ------------------------ |
-| Questions passed on every count            | **86 of 87** (98.9%)     |
+| Questions passed on every count            | **87 of 88** (98.9%)     |
 | Correct answers                            | **98.5%**                |
 | Answers that cite the expected page        | **100%**                 |
 | Made-up answers to unanswerable questions  | **0**                    |
 | Answers with something from an old version | **0**                    |
-| Time to the full answer                    | 3.4 s median, 10.0 s p95 |
+| Time to the full answer                    | 4.1 s median, 10.2 s p95 |
 
 The one miss was “I couldn't find this” although the answer was there. I improved the app while looking at these same questions, so expect somewhat lower scores on new ones. The questions, the scoring and the results are in [apps/api/eval](apps/api/eval/README.md).
 
-**352 unit and integration tests**, the latter against a real Postgres, cover user isolation, deletion, versions, extraction and the quote check. **28 browser tests** go through the app as a user would, and check accessibility and the browser console in both themes. CI runs all of them, plus a search for secrets in the whole history.
+**353 unit and integration tests**, the latter against a real Postgres, cover user isolation, deletion, versions, extraction and the quote check. **28 browser tests** go through the app as a user would, and check accessibility and the browser console in both themes. CI runs all of them, plus a search for secrets in the whole history.
 
 ## Decisions and trade-offs
 

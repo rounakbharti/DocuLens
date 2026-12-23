@@ -10,16 +10,16 @@
 | Abstained, of all times it should have | 100% |
 | Made-up answers to unanswerable questions | 0% |
 | Answers with something from an old version | 0 |
-| Time to the full answer, median | 3.4 s |
-| Time to the full answer, 95th percentile | 10.0 s |
-| Requests to Gemini | 91 |
-| Requests to Voyage | 174 |
+| Time to the full answer, median | 4.1 s |
+| Time to the full answer, 95th percentile | 10.2 s |
+| Requests to Gemini | 92 |
+| Requests to Voyage | 176 |
 
 ## By category
 
 | Category | Passed |
 | --- | --- |
-| fact | 17 of 17 |
+| fact | 18 of 18 |
 | table | 13 of 13 |
 | multi-document | 4 of 4 |
 | conflict | 3 of 3 |
