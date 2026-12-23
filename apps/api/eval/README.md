@@ -1,6 +1,6 @@
 # Evaluation
 
-Measures how good the answers are. It uploads eleven files for two users, asks 82 questions about them with the code the API uses, and scores the answers.
+Measures how good the answers are. It uploads twelve files for two users, asks 87 questions about them with the code the API uses, and scores the answers.
 
 ```sh
 pnpm db:up
@@ -23,15 +23,15 @@ One run with the smaller model. More about it is in [results/latest.md](results/
 
 | Measure                                    | Result   |
 | ------------------------------------------ | -------- |
-| Questions passed on every count            | 80 of 82 |
-| Correct answers                            | 96.7%    |
+| Questions passed on every count            | 86 of 87 |
+| Correct answers                            | 98.5%    |
 | Answers that cite the expected page        | 100%     |
 | Made-up answers to unanswerable questions  | 0%       |
 | Answers with something from an old version | 0        |
-| Abstained rightly, of all times it did     | 91.3%    |
-| Time to the full answer, median            | 4.2 s    |
+| Abstained rightly, of all times it did     | 95.7%    |
+| Time to the full answer, median            | 3.4 s    |
 
-The two questions that fail have an answer in the documents, but DocuLens says that it couldn't find one: a question in German about an English document, and "And with the concession?" as the third question of a conversation.
+The question that fails has an answer in the documents, but DocuLens says that it couldn't find one: "And with the concession?" as the third question of a conversation.
 
 The app was improved while looking at the failures of these same questions, so expect somewhat lower scores on new ones. Answers also vary from run to run, by a question or two.
 
