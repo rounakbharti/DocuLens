@@ -6,13 +6,13 @@
 | Correct answers | 98.5% |
 | Answers that cite the expected page | 100% |
 | Expected passages found by the search | 100% |
-| Abstained rightly, of all times it abstained | 95.7% |
+| Abstained rightly, of all times it abstained | 100% |
 | Abstained, of all times it should have | 100% |
 | Made-up answers to unanswerable questions | 0% |
 | Answers with something from an old version | 0 |
 | Time to the full answer, median | 4.1 s |
-| Time to the full answer, 95th percentile | 10.2 s |
-| Requests to Gemini | 92 |
+| Time to the full answer, 95th percentile | 12.1 s |
+| Requests to Gemini | 104 |
 | Requests to Voyage | 176 |
 
 ## By category
@@ -36,7 +36,7 @@
 
 | Question | Problem | Answer |
 | --- | --- | --- |
-| And with the concession? (hard-third-turn) | status: abstained | I couldn’t find this in your documents. |
+| And with the concession? (hard-third-turn) | missing: 98 | A Junior, under 18 membership costs $24 for the concession price per year. [1] The documents don't say what the concession price for other memberships is. |
 
 ## Settings
 
