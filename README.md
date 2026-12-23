@@ -165,7 +165,7 @@ The details, such as limits, retries, quotas and how numbers are compared, are i
 | Answers with something from an old version | **0**                    |
 | Time to the full answer                    | 3.4 s median, 10.0 s p95 |
 
-Both misses were “I couldn't find this” although the answer was there. I improved the app while looking at these same questions, so expect somewhat lower scores on new ones. The questions, the scoring and the results are in [apps/api/eval](apps/api/eval/README.md).
+The one miss was “I couldn't find this” although the answer was there. I improved the app while looking at these same questions, so expect somewhat lower scores on new ones. The questions, the scoring and the results are in [apps/api/eval](apps/api/eval/README.md).
 
 **352 unit and integration tests**, the latter against a real Postgres, cover user isolation, deletion, versions, extraction and the quote check. **28 browser tests** go through the app as a user would, and check accessibility and the browser console in both themes. CI runs all of them, plus a search for secrets in the whole history.
 
