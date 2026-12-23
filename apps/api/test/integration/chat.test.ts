@@ -460,6 +460,27 @@ describe('asking a question', () => {
     ]);
   });
 
+  it('says that the AI service is busy until the answer comes', async () => {
+    await addVersion(user, 'Lease', [RENT]);
+    const llm = fakeLlm();
+    const target = buildApp({
+      ...llm,
+      async *streamText(prompt, options) {
+        options?.onBusy?.();
+        options?.onBusy?.();
+        yield* llm.streamText(prompt, options);
+      },
+    });
+    const { events } = await ask('What is the monthly rent?', { target });
+    expect(events.flatMap((event) => (event.type === 'status' ? event.step : []))).toEqual([
+      'searching',
+      'answering',
+      'busy',
+      'answering',
+    ]);
+    expect(events.at(-1)?.type).toBe('done');
+  });
+
   it('says when to ask again once the daily quota is used up, and replaces that attempt', async () => {
     await addVersion(user, 'Lease', [RENT]);
     const resetsAt = new Date(Date.now() + 60_000);

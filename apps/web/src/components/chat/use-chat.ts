@@ -13,7 +13,7 @@ import { askQuestion } from '@/lib/chat-stream';
 /** The turn that is being answered. It becomes two messages once the API has saved it. */
 export interface PendingTurn {
   question: string;
-  step: 'searching' | 'answering';
+  step: 'searching' | 'answering' | 'busy';
   content: string;
   citations: Citation[];
 }

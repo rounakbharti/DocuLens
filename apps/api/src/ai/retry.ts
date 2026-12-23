@@ -26,6 +26,13 @@ export function isTemporary(err: unknown): boolean {
   return err instanceof TypeError || (err instanceof Error && err.name === 'TimeoutError');
 }
 
+/** Why a request failed, for the logs. Only says what is certain not to repeat its content. */
+export function reasonFor(err: unknown): string {
+  if (err instanceof AiServiceError) return `status ${err.status}`;
+  if (!(err instanceof Error)) return 'unknown';
+  return err.name === 'TimeoutError' ? 'timeout' : err.name;
+}
+
 export interface RetryOptions {
   attempts: number;
   /** Longest wait before the first retry. Doubles each time, up to `maxDelayMs`. */

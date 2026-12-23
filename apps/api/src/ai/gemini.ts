@@ -6,12 +6,13 @@ import {
   type GenerateContentConfig,
   type GenerateContentResponseUsageMetadata,
 } from '@google/genai';
+import { setTimeout as sleep } from 'node:timers/promises';
 import pLimit from 'p-limit';
 import { PDFDocument } from 'pdf-lib';
 import { z } from 'zod';
 import { RateLimiter } from './rate-limiter.js';
 import { nextQuotaDay } from './quota-day.js';
-import { AiServiceError, isTemporary, QuotaExhausted, retry } from './retry.js';
+import { AiServiceError, isTemporary, QuotaExhausted, reasonFor, retry } from './retry.js';
 import type { Llm, OnAiCall, Prompt } from './types.js';
 
 const TIMEOUT_MS = 60_000;
@@ -22,6 +23,8 @@ const MAX_PDF_BYTES = 14 * 1024 * 1024;
 const MAX_CONCURRENT = 4;
 /** How long to leave a model alone once it has turned out to be overloaded. */
 const COOLDOWN_MS = 2 * 60_000;
+/** The wait before trying all models again while someone is waiting. Doubles each time. */
+const BUSY_DELAY_MS = 2_000;
 
 export interface GeminiOptions {
   apiKey: string;
@@ -38,6 +41,8 @@ interface ModelOptions {
   timeoutMs?: number;
   /** Starts with the smaller model. */
   fast?: boolean;
+  /** How often to ask each model. */
+  attempts?: number;
   /** Keeps the model from thinking for long. */
   quick?: boolean;
 }
@@ -109,7 +114,7 @@ export function createGemini({
   /** Tries each model in turn, with a few attempts at each. */
   async function withFallback<T>(
     call: (model: string, signal: AbortSignal) => Promise<T>,
-    { signal, timeoutMs = TIMEOUT_MS, fast = false }: ModelOptions = {},
+    { signal, timeoutMs = TIMEOUT_MS, fast = false, attempts = 3 }: ModelOptions = {},
   ): Promise<T> {
     let failure: unknown;
     const withQuota = (fast ? models.toReversed() : models).filter((name) => !isUsedUp(name));
@@ -133,12 +138,13 @@ export function createGemini({
                 service: name,
                 ms: Date.now() - startedAt,
                 error: reason instanceof QuotaExhausted ? 'quota' : 'failed',
+                reason: reasonFor(reason),
               });
               signal?.throwIfAborted();
               throw reason;
             }
           },
-          { attempts: 3, delayMs: 1_000, maxDelayMs: 15_000, signal, retryTimeouts: false },
+          { attempts, delayMs: 1_000, maxDelayMs: 15_000, signal, retryTimeouts: false },
         );
       } catch (err) {
         if (signal?.aborted) throw err;
@@ -157,6 +163,27 @@ export function createGemini({
       throw new AiServiceError('Gemini', 503);
     }
     throw failure;
+  }
+
+  /** Goes on trying while all models are overloaded, for as long as someone is ready to wait. */
+  async function withPatience<T>(
+    call: (model: string, signal: AbortSignal) => Promise<T>,
+    options: ModelOptions,
+    patienceMs: number,
+    onBusy?: () => void,
+  ): Promise<T> {
+    const deadline = Date.now() + patienceMs;
+    for (let delay = BUSY_DELAY_MS; ; delay *= 2) {
+      try {
+        // After a failure, the smaller model goes first because it says sooner if it has room.
+        const again = delay > BUSY_DELAY_MS && { fast: true, attempts: 1 };
+        return await withFallback(call, { ...options, ...again });
+      } catch (err) {
+        if (!isTemporary(err) || Date.now() + delay >= deadline) throw err;
+        onBusy?.();
+        await sleep(delay, undefined, { signal: options.signal });
+      }
+    }
   }
 
   function generate(
@@ -212,7 +239,10 @@ export function createGemini({
     generateJson: ({ system, user }, schema, options) =>
       generateJson(user, system, schema, { ...options, quick: options?.fast }),
 
-    async *streamText({ system, user }: Prompt, { signal, schema, timeoutMs = TIMEOUT_MS } = {}) {
+    async *streamText(
+      { system, user }: Prompt,
+      { signal, schema, timeoutMs = TIMEOUT_MS, patienceMs = 0, onBusy } = {},
+    ) {
       const config: GenerateContentConfig = {
         systemInstruction: system,
         // Someone is waiting for the first words.
@@ -223,7 +253,7 @@ export function createGemini({
         }),
       };
       // Trying again is only safe until the first piece of text has been passed on.
-      const { name, startedAt, first, rest, silence } = await withFallback(
+      const { name, startedAt, first, rest, silence } = await withPatience(
         async (name) => {
           const startedAt = Date.now();
           const silence = watchSilence(timeoutMs, signal);
@@ -241,10 +271,12 @@ export function createGemini({
           }
         },
         { signal, timeoutMs: EXTRACT_TIMEOUT_MS, quick: true },
+        patienceMs,
+        onBusy,
       );
 
       let usage: GenerateContentResponseUsageMetadata | undefined;
-      let failed = false;
+      let failure: unknown;
       try {
         for (let next = first; !next.done; next = await rest.next()) {
           silence.reset();
@@ -252,16 +284,16 @@ export function createGemini({
           if (next.value.text) yield next.value.text;
         }
       } catch (err) {
-        failed = true;
+        failure = silence.explain(err);
         signal?.throwIfAborted();
-        throw silence.explain(err);
+        throw failure;
       } finally {
         silence.stop();
         onCall?.({
           service: name,
           ms: Date.now() - startedAt,
           ...tokensOf(usage),
-          ...(failed && { error: 'failed' as const }),
+          ...(failure !== undefined && { error: 'failed' as const, reason: reasonFor(failure) }),
         });
         await rest.return?.(undefined);
       }

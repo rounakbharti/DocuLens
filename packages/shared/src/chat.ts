@@ -51,7 +51,7 @@ export const ConversationList = z.object({ conversations: z.array(Conversation) 
 
 /** What the API streams while it answers, as the data of server-sent events. */
 export const ChatEvent = z.discriminatedUnion('type', [
-  z.object({ type: z.literal('status'), step: z.enum(['searching', 'answering']) }),
+  z.object({ type: z.literal('status'), step: z.enum(['searching', 'answering', 'busy']) }),
   /** Citations used by the text that follows, in addition to earlier ones. */
   z.object({ type: z.literal('citations'), citations: z.array(Citation) }),
   /** More text, to be added to what came before. */

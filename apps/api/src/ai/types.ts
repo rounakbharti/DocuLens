@@ -9,6 +9,8 @@ export interface AiCall {
   outputTokens?: number | undefined;
   /** Missing if it worked. A request that is over the daily quota is refused and doesn't count. */
   error?: 'failed' | 'quota';
+  /** Why it failed, such as "status 503". */
+  reason?: string;
 }
 
 export type OnAiCall = (call: AiCall) => void;
@@ -61,8 +63,15 @@ export interface Llm {
   /** With a schema, the text is JSON that should follow it. */
   streamText(
     prompt: Prompt,
-    /** `timeoutMs` is how long a model may be silent, before it starts and in between. */
-    options?: CallOptions & { schema?: z.ZodType; timeoutMs?: number },
+    options?: CallOptions & {
+      schema?: z.ZodType;
+      /** How long a model may be silent, before it starts and in between. */
+      timeoutMs?: number;
+      /** How long to go on trying while every model is overloaded. */
+      patienceMs?: number;
+      /** Called before each new attempt because of that. */
+      onBusy?: () => void;
+    },
   ): AsyncIterable<string>;
   /** Reads pages by looking at them. Returns Markdown by page number, counted from 1. */
   extractPdfPages(

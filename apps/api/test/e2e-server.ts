@@ -1,4 +1,5 @@
 import { env } from 'node:process';
+import { setTimeout as sleep } from 'node:timers/promises';
 import { PostgreSqlContainer } from '@testcontainers/postgresql';
 import { nextQuotaDay } from '../src/ai/quota-day.js';
 import { QuotaExhausted } from '../src/ai/retry.js';
@@ -21,15 +22,20 @@ app.password = 'doculens_app';
 await runMigrations({ adminUrl, appUrl: app.href });
 
 const logger = createLogger('warn');
+const BUSY_MS = 1_500;
 const llm = fakeLlm({ delayMs: 10 });
 const ai = {
   ...fakeAi,
   llm: {
     ...llm,
-    streamText(...args: Parameters<typeof llm.streamText>) {
+    async *streamText(...args: Parameters<typeof llm.streamText>) {
       // Lets a test see what happens when there are no free requests left.
       if (args[0].user.includes('parking quota?')) throw new QuotaExhausted(nextQuotaDay());
-      return llm.streamText(...args);
+      if (args[0].user.includes('busy car park?')) {
+        args[1]?.onBusy?.();
+        await sleep(BUSY_MS);
+      }
+      yield* llm.streamText(...args);
     },
   },
 };

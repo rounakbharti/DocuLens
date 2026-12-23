@@ -352,6 +352,66 @@ describe('Gemini', () => {
     expect(models).toEqual(['main', 'spare']);
   });
 
+  describe('while all models are overloaded', () => {
+    const overloaded = () => json({ error: { message: 'busy' } }, 503);
+    const stream = () =>
+      new Response(
+        `data: ${JSON.stringify({ candidates: [{ content: { parts: [{ text: 'Hi' }] } }] })}\r\n\r\n`,
+        { headers: { 'Content-Type': 'text/event-stream' } },
+      );
+    const read = async (pieces: AsyncIterable<string>) => {
+      const parts: string[] = [];
+      for await (const part of pieces) parts.push(part);
+      return parts;
+    };
+
+    it('goes on trying as long as it is asked to, and says so', async () => {
+      const calls: AiCall[] = [];
+      let requests = 0;
+      const { llm, models } = gemini(
+        () => (++requests <= 6 ? overloaded() : stream()),
+        (call) => calls.push(call),
+      );
+      const onBusy = vi.fn();
+      expect(await read(llm.streamText(prompt, { patienceMs: 30_000, onBusy }))).toEqual(['Hi']);
+      expect(onBusy).toHaveBeenCalledTimes(1);
+      // The smaller model goes first in the second round.
+      expect(models()).toEqual(['main', 'main', 'main', 'spare', 'spare', 'spare', 'spare']);
+      expect(calls[0]).toMatchObject({ error: 'failed', reason: 'status 503' });
+    });
+
+    it('gives up after that', async () => {
+      const { llm, models } = gemini(overloaded);
+      const onBusy = vi.fn();
+      await expect(read(llm.streamText(prompt, { patienceMs: 30_000, onBusy }))).rejects.toThrow(
+        '503',
+      );
+      // After waits of 2, 4 and 8 seconds, another 16 would be too long.
+      expect(onBusy).toHaveBeenCalledTimes(3);
+      expect(models()).toHaveLength(6 + 3 * 2);
+    });
+
+    it('does not wait for someone who left', async () => {
+      const { llm, models } = gemini(overloaded);
+      const controller = new AbortController();
+      const reading = read(
+        llm.streamText(prompt, {
+          patienceMs: 30_000,
+          signal: controller.signal,
+          onBusy: () => controller.abort(),
+        }),
+      );
+      await expect(reading).rejects.toMatchObject({ name: 'AbortError' });
+      expect(models()).toHaveLength(6);
+    });
+
+    it('does not repeat a request that was refused', async () => {
+      const { llm, models } = gemini(() => json({ error: { message: 'bad' } }, 400));
+      await expect(read(llm.streamText(prompt, { patienceMs: 30_000 }))).rejects.toThrow('400');
+      expect(models()).toEqual(['main']);
+    });
+  });
+
   it('streams text', async () => {
     const event = (text: string) =>
       `data: ${JSON.stringify({ candidates: [{ content: { parts: [{ text }] } }] })}\r\n\r\n`;

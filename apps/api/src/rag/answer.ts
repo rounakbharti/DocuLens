@@ -2,8 +2,8 @@ import type { ChatEvent, Citation, Message } from '@doculens/shared';
 import type { Llm } from '../ai/types.js';
 import { searchQuery } from './follow-up.js';
 import { numbersAreQuoted, quotedHeaders, yearAbove } from './numbers.js';
-import { Answer, buildPrompt, sourceId, type AnswerSentence, type Turn } from './prompt.js';
 import { withoutNumbersInRange } from './ranges.js';
+import { Answer, buildPrompt, sourceId, type AnswerSentence, type Turn } from './prompt.js';
 import { readSentences } from './read-answer.js';
 import { hasReadyDocuments, retrieve, type RetrieveDeps, type Source } from './retrieve.js';
 import { pageAt, verifyQuote, widenQuote } from './verify.js';
@@ -13,6 +13,8 @@ export const NOTHING_TO_SEARCH =
   'There is nothing to search yet. Upload a document, or wait until one is ready, and ask again.';
 
 const FIRST_WORDS_TIMEOUT_MS = 12_000;
+/** How long to go on trying when the AI service is overloaded, before giving up. */
+const BUSY_PATIENCE_MS = 30_000;
 const RELATED_PASSAGES = 3;
 const EXCERPT_LENGTH = 200;
 const MAX_GAPS = 2;
@@ -192,10 +194,16 @@ export async function answerQuestion(
   }
 
   emit({ type: 'status', step: 'answering' });
+  let isBusy = false;
   const stream = deps.llm.streamText(buildPrompt(question, sources, history), {
     signal,
     schema: Answer,
     timeoutMs: FIRST_WORDS_TIMEOUT_MS,
+    patienceMs: BUSY_PATIENCE_MS,
+    onBusy: () => {
+      if (!isBusy) emit({ type: 'status', step: 'busy' });
+      isBusy = true;
+    },
   });
 
   const write = (text: string, marks = '') => {
@@ -210,6 +218,8 @@ export async function answerQuestion(
   const gaps = new Set<string>();
   for await (const sentence of readSentences(stream)) {
     signal.throwIfAborted();
+    if (isBusy) emit({ type: 'status', step: 'answering' });
+    isBusy = false;
     const text = withoutSourceIds(sentence, sources);
     if (GAP.test(text)) {
       if (numbersAreQuoted(text, [question])) gaps.add(text);
