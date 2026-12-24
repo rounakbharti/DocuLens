@@ -15,19 +15,23 @@ Every answer shows the exact sentence that proves it. If there is none, DocuLens
 ![Express](https://img.shields.io/badge/Express-5-444444?logo=express&logoColor=white)
 ![Postgres](https://img.shields.io/badge/Postgres-17_+_pgvector-4169e1?logo=postgresql&logoColor=white)
 
-[Demo](#demo-video) · [Architecture](#system-architecture) · [Run it](#run-it) · [How it works](#how-it-works) · [Quality](#quality) · [Decisions](#decisions-and-trade-offs) · [Not built](#what-i-chose-not-to-build) · [Risks](#the-biggest-risks) · [AI setup](#ai-setup)
+[Live demo](#live-demo-and-video) · [Architecture](#system-architecture) · [Run it](#run-it) · [How it works](#how-it-works) · [Quality](#quality) · [Decisions](#decisions-and-trade-offs) · [Not built](#what-i-chose-not-to-build) · [Risks](#the-biggest-risks) · [AI setup](#ai-setup)
 
 </div>
 
-## Demo video
+## Live demo and video
 
 <div align="center">
 
-[![Watch the demo](https://img.shields.io/badge/%E2%96%B6_Watch_the_demo-7c3aed?style=for-the-badge)](DEMO_VIDEO_LINK)
+[![Open the live app](https://img.shields.io/badge/Open_the_live_app-16a34a?style=for-the-badge)](https://doculens-lilac.vercel.app)
+[![Watch the demo](https://img.shields.io/badge/%E2%96%B6_Watch_the_demo-7c3aed?style=for-the-badge)](https://drive.google.com/file/d/1YL-K2vyWgLXwCBAKRQ3OkHwHuPbNW0MY/view?usp=sharing)
 
-A walk through the app, and the decision I'd defend hardest
+The video is a walk through the app, and the decision I'd defend hardest
 
 </div>
+
+> [!NOTE]
+> The first visit to the live app can take about a minute. Its backend runs on a free hosting plan that goes to sleep when nobody uses it, and has to wake up first. After that, it responds normally.
 
 ## System architecture
 
